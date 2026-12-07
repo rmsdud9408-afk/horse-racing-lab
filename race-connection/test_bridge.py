@@ -12,37 +12,34 @@ class ProbeFailures(unittest.IsolatedAsyncioTestCase):
     async def test_failure_never_reports_success(self):
         for fail in ("POST", "GET", "DELETE"):
             with self.subTest(fail=fail):
-                stored = {}
+                await self.check_refused_stage(fail)
 
-                def handler(request):
-                    operation = (
-                        "DELETE"
-                        if request.url.path.endswith(":commit")
-                        else request.method
-                    )
-                    if operation == fail:
-                        return httpx.Response(403)
-                    if request.method == "POST" and not request.url.path.endswith(
-                        ":commit"
-                    ):
-                        stored.update(json.loads(request.content))
-                        stored["updateTime"] = "2026-01-01T00:00:00Z"
-                    if request.method == "GET" and not stored:
-                        return httpx.Response(404)
-                    if request.url.path.endswith(":commit"):
-                        stored.clear()
-                    return httpx.Response(200, json=stored)
+    async def check_refused_stage(self, fail):
+        stored = {}
 
-                async with httpx.AsyncClient(
-                    transport=httpx.MockTransport(handler)
-                ) as client:
-                    with self.assertRaises(BridgeError) as error:
-                        await Firestore("demo", client, "test").probe()
-                    self.assertNotIn("시험 완료", str(error.exception))
-                    self.assertIn(
-                        {"GET": "재조회", "DELETE": "정리", "POST": "쓰기"}[fail],
-                        str(error.exception),
-                    )
+        def handler(request):
+            operation = (
+                "DELETE" if request.url.path.endswith(":commit") else request.method
+            )
+            if operation == fail:
+                return httpx.Response(403)
+            if request.method == "POST" and not request.url.path.endswith(":commit"):
+                stored.update(json.loads(request.content))
+                stored["updateTime"] = "2026-01-01T00:00:00Z"
+            if request.method == "GET" and not stored:
+                return httpx.Response(404)
+            if request.url.path.endswith(":commit"):
+                stored.clear()
+            return httpx.Response(200, json=stored)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with self.assertRaises(BridgeError) as error:
+                await Firestore("demo", client, "test").probe()
+            self.assertNotIn("시험 완료", str(error.exception))
+            self.assertIn(
+                {"GET": "재조회", "DELETE": "정리", "POST": "쓰기"}[fail],
+                str(error.exception),
+            )
 
     async def test_lost_write_response_cleans_only_own_probe(self):
         stored = {}

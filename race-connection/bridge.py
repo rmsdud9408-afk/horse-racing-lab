@@ -1,8 +1,8 @@
 """Operations available from a race chat. All Firestore reads use the user's token."""
 
 from datetime import date
-from uuid import uuid4
 from urllib.parse import quote
+from uuid import uuid4
 
 import httpx
 
