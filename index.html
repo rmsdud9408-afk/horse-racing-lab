@@ -603,7 +603,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 <div class="header">
   <h1>마필 데이터 랩</h1>
   <!-- 배포할 때마다 번호를 올리고 이번 버전의 변경 사항으로 이 한 줄을 교체한다. -->
-  <p id="app-build" style="color:var(--amber)">버전 REPORT-201 · 모바일 Google 로그인 버튼 표시 · 로그인 후 입력한 Firebase 설정으로 자동 연결</p>
+  <p id="app-build" style="color:var(--amber)">버전 REPORT-202 · 편성표 부담중량 조건 저장·표시 · 촬영표 예상 각질 위치 이동 및 직접 수정</p>
   <p>한국 경마(서울 · 부산경남 · 제주) 마필 기록 관리 및 비교 분석</p>
 </div>
 
@@ -1011,7 +1011,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
     </div>
     <div class="grid2">
       <div><label>주로 상태</label><select id="re2-surface"><option value="">미기입</option><option>건조</option><option>양호</option><option>다습</option><option>포화</option><option>불량</option></select></div>
-      <div><label>등급/조건</label><input id="re2-grade"></div>
+      <div><label>등급/조건</label><input id="re2-grade"><label for="re2-weightcondition">부담중량 조건</label><select id="re2-weightcondition"><option value="">미확인</option><option>핸디캡</option><option>별정A</option><option>별정B</option><option>별정C</option></select></div>
     </div>
     <div class="grid2">
       <div><label>주로빠르기 (편성표 ①~⑨)</label><select id="re2-trackspeed"><option value="">미확인</option><option value="1">①</option><option value="2">②</option><option value="3">③</option><option value="4">④</option><option value="5">⑤</option><option value="6">⑥</option><option value="7">⑦</option><option value="8">⑧</option><option value="9">⑨</option></select></div>
@@ -1733,7 +1733,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 </div>
 
 <div id="tab-predict" class="section">
-  <div class="card"><label>예상할 경주일</label><input type="date" id="ev-cutoff" onchange="refreshPredictAlerts()"><div class="list-sub">앞으로 열릴 경주의 날짜를 입력하세요. 해당 경주일 기준으로 과거 기록과 출전 간격을 계산합니다.</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><button class="ghost" style="width:auto;padding:6px 12px" onclick="vr169CopyEntries()">취합용 출전표 복사</button><span id="vr169-msg" class="hint" role="status">이 날짜에 저장된 전 경주의 마번·마명을 예상가 취합방에 붙여 넣을 형식으로 복사합니다.</span></div><div class="grid2"><div><label>이번 등급 / 출전 조건</label><input id="p-grade" placeholder="예: 국5등급, 연령 조건"><label>레이팅 조건 (편성표 R범위)</label><input id="p-ratingcond" placeholder="예: R55이하, R36~45 · 없으면 비움"></div><div><label>실제 출전두수</label><input id="p-field" type="number" min="2" step="1" placeholder="미확인"></div></div></div>
+  <div class="card"><label>예상할 경주일</label><input type="date" id="ev-cutoff" onchange="refreshPredictAlerts()"><div class="list-sub">앞으로 열릴 경주의 날짜를 입력하세요. 해당 경주일 기준으로 과거 기록과 출전 간격을 계산합니다.</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><button class="ghost" style="width:auto;padding:6px 12px" onclick="vr169CopyEntries()">취합용 출전표 복사</button><span id="vr169-msg" class="hint" role="status">이 날짜에 저장된 전 경주의 마번·마명을 예상가 취합방에 붙여 넣을 형식으로 복사합니다.</span></div><div class="grid2"><div><label>이번 등급 / 출전 조건</label><input id="p-grade" placeholder="예: 국5등급, 연령 조건"><label>레이팅 조건 (편성표 R범위)</label><input id="p-ratingcond" placeholder="예: R55이하, R36~45 · 없으면 비움"><label for="p-weightcondition">부담중량 조건</label><select id="p-weightcondition"><option value="">미확인</option><option>핸디캡</option><option>별정A</option><option>별정B</option><option>별정C</option></select></div><div><label>실제 출전두수</label><input id="p-field" type="number" min="2" step="1" placeholder="미확인"></div></div></div>
   <div class="card">
     <h2>이번 경주 조건</h2>
     <div class="grid2">
@@ -2422,7 +2422,7 @@ function showStorageError(name, error) {
 // REPORT-190: 예측 화면 저장은 화면이 쓰는 칸만 덮어쓴다(다른 칸은 기존 값을 그대로 이어받음).
 // 그래서 '다른 저장으로 변경' 검사는 화면이 쓰는 칸만 비교한다. 브리핑 전달 기록·AI 판정·외부 예상 같은 다른 저장은 충돌이 아니다.
 const VR190_FORM=['date','track','raceNo','distance','grade','ratingCond','surface','weather','rainRecency','fieldSize','favStyle','favLane','favStyleStr','favLaneStr','raceBetPlaced','isFeature','featureName'];
-function vr190FormKey(p){const q={};VR190_FORM.forEach(k=>{q[k]=p?.[k]??null;});q.runners=(p?.runners||[]).map(r=>{const v={...r};for(const k of ['aiJudgments','aiPlanStyle','planStyle','styleDifferenceReason','popOpen','forecastOdds','betConf'])delete v[k];return v;});return evStable(q);}
+function vr190FormKey(p){const q={};VR190_FORM.forEach(k=>{q[k]=p?.[k]??null;});if(p?.weightCondition)q.weightCondition=p.weightCondition;q.runners=(p?.runners||[]).map(r=>{const v={...r};for(const k of ['aiJudgments','aiPlanStyle','planStyle','styleDifferenceReason','popOpen','forecastOdds','betConf'])delete v[k];return v;});return evStable(q);}
 function vr190SameForm(base,p){try{return vr190FormKey(JSON.parse(base))===vr190FormKey(p);}catch(e){return false;}}
 // REPORT-200: 한 문서 1MB 한도. 같은 브리핑이 analysisSnapshot과 analysisBaseline에 두 번 저장되던 것을
 // 한 번만 저장한다(읽을 때 그대로 복원). 출전 편성 변경 때 보관한 옛 예측에서는 쓸모없는 브리핑 비교 기준만 뺀다.
@@ -5026,6 +5026,7 @@ async function settlePredictionCore(id) {
       weather,
       rainRecency,
       grade,
+      weightCondition: p.weightCondition || previousRecord?.weightCondition || '',
       fieldSize,
       position: pos,
       raceStatus,
@@ -5330,7 +5331,7 @@ function renderPendingItem(p) {
   return `
       <div data-pending="${p.id}" style="border-bottom:1px solid var(--line);padding:10px 0">
         <div class="pend-head" onclick="togglePending('${p.id}')" style="cursor:pointer">
-        <div class="list-name" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="pend-arrow-${p.id}" style="color:var(--text-dim)">${pendingOpen.has(p.id) ? '▲' : '▼'}</span>${p.raceNo ? p.raceNo + 'R · ' : ''}${p.distance}m${p.source ? ` <span class="badge">${p.source}</span>` : ''}${p.resultDraft || rdLocalGet(p.id) ? ' <span class="badge" style="color:var(--amber);border-color:var(--amber)">입력 중</span>' : ''}${p.runners && p.runners.length ? `<span class="badge" style="color:var(--green);border-color:var(--green)">사전정보 ${p.runners.length}두</span>` : ''}<button class="ghost danger" style="width:auto;margin-left:auto;padding:4px 10px" onclick="event.stopPropagation();deletePrediction('${p.id}')">이 예측 삭제</button></div>
+        <div class="list-name" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="pend-arrow-${p.id}" style="color:var(--text-dim)">${pendingOpen.has(p.id) ? '▲' : '▼'}</span>${p.raceNo ? p.raceNo + 'R · ' : ''}${p.distance}m${weightSuffix(p)}${p.source ? ` <span class="badge">${p.source}</span>` : ''}${p.resultDraft || rdLocalGet(p.id) ? ' <span class="badge" style="color:var(--amber);border-color:var(--amber)">입력 중</span>' : ''}${p.runners && p.runners.length ? `<span class="badge" style="color:var(--green);border-color:var(--green)">사전정보 ${p.runners.length}두</span>` : ''}<button class="ghost danger" style="width:auto;margin-left:auto;padding:4px 10px" onclick="event.stopPropagation();deletePrediction('${p.id}')">이 예측 삭제</button></div>
         <div id="pend-picks-${p.id}">${pendingPickLines(p)}</div>
         ${raceBetOf(p) || horseBetIdsOf(p).length ? '<div style="margin-top:3px">' + betBadgesHTML(p, null, id => ((p.runners || []).find(r => r.horseId === id) || {}).gate) + '</div>' : ''}
         </div>
@@ -5782,10 +5783,11 @@ async function handleBulkFixFiles(event) {
 function createRecordsForParsedRace(raceInfo, parsedHorses) {
   const { date, track, raceNo, distance, surface, grade, videoUrl,
     raceIsFeature, raceFeatureName, fieldSize } = raceInfo;
+  const weightCondition = raceInfo.weightCondition || knownWeightCondition(date,track,raceNo);
 
   parsedHorses.forEach(h => {
     const existing=recordsInRaceLoose(date,track,raceNo).filter(r=>r.horseId===h.horseId||esNorm(horseName(r.horseId))===esNorm(h.name));
-    if(existing.length){existing.forEach(rec=>supplementExcelRecord(rec,h,date,track));return;}
+    if(existing.length){existing.forEach(rec=>{supplementExcelRecord(rec,h,date,track);if(!rec.weightCondition && weightCondition)rec.weightCondition=weightCondition;});return;}
     let horseId = h.horseId;
     if (!horseId) {
       const newHorse = {
@@ -5813,7 +5815,7 @@ function createRecordsForParsedRace(raceInfo, parsedHorses) {
     }
     records.push({
       id: genId(), horseId, date, track, raceNo, distance: distance ? Number(distance) : '',
-      surface: surface || '', grade: grade || '', fieldSize, videoUrl: videoUrl || '',
+      surface: surface || '', grade: grade || '', weightCondition, fieldSize, videoUrl: videoUrl || '',
       position: h.position, raceStatus: h.raceStatus, deadHeat: h.deadHeat || null,
       rating: h.rating, jockey: h.jockey, jockeyClaim: h.jockeyClaim, weight: h.weight, gate: h.mabun,
       odds: h.winOdds, placeOdds: h.placeOdds, margin: h.margin,
@@ -5842,7 +5844,7 @@ function linkImportedResults(date,track,raceNo) {
   if(!rr.length||byId.size!==rr.length||!rr.some(r=>isValidFinish(r)&&Number(r.position)===1))return false;
   if(!p.runners?.length||p.runners.some(h=>!h.cancelled&&!byId.has(String(h.horseId)))||rr.some(r=>!p.runners.some(h=>String(h.horseId)===String(r.horseId)&&Number(h.gate)===Number(r.gate))))return false;
   for(const r of rr){
-    for(const k of ['distance','grade','surface'])if(!r[k]&&p[k])r[k]=p[k];
+    for(const k of ['distance','grade','weightCondition','surface'])if(!r[k]&&p[k])r[k]=p[k];
     const slot=(p.myPicks||[]).indexOf(r.horseId);
     if(slot>=0&&!r.predictedPosition)r.predictedPosition=['축','주','후','후2','후3'][slot];
     r.countsInStats=true;
@@ -5978,6 +5980,7 @@ async function saveBulkRace() {
   const rainRecency = document.getElementById('b-rain').value;
   const fieldSize = document.getElementById('b-field').value || '';
   const grade = document.getElementById('b-grade').value.trim();
+  const weightCondition = knownWeightCondition(date,track,raceNo);
   const videoUrl = document.getElementById('b-video').value.trim();
   const raceBetPlaced = document.getElementById('b-racebet').checked;
   const bokOdds = document.getElementById('b-bokodds').value || '';
@@ -6002,7 +6005,7 @@ async function saveBulkRace() {
       surface,
       weather,
       rainRecency,
-      grade,
+      grade, weightCondition,
       fieldSize,
       position: pos,
       raceStatus,
@@ -6336,7 +6339,7 @@ function renderReview() {
             if (!(p.runners || []).some(r => r.bodyWt)) missing.push('체중');
             return `<div class="list-row">
               <div class="list-main">
-                <div class="list-name">${p.raceNo ? p.raceNo + 'R' : '경주번호 미정'} · ${p.distance}m <span class="badge">${(p.runners || []).filter(r => !r.cancelled).length}두${(p.runners || []).some(r => r.cancelled) ? ' · 취소 ' + (p.runners || []).filter(r => r.cancelled).length : ''}</span></div>
+                <div class="list-name">${p.raceNo ? p.raceNo + 'R' : '경주번호 미정'} · ${p.distance}m${weightSuffix(p)} <span class="badge">${(p.runners || []).filter(r => !r.cancelled).length}두${(p.runners || []).some(r => r.cancelled) ? ' · 취소 ' + (p.runners || []).filter(r => r.cancelled).length : ''}</span></div>
                 <div class="list-sub">${p.scenario ? escapeHtml(p.scenario) : '시나리오 미작성'}</div>
                 ${missing.length ? `<div class="list-sub" style="color:var(--amber)">미입력: ${missing.join(', ')}</div>` : '<div class="list-sub" style="color:var(--green)">현장 정보 입력됨</div>'}
               </div>
@@ -6489,7 +6492,7 @@ function renderSettledReview(settled) {
       }).join(' · ');
       return `<div class="list-row">
         <div class="list-main">
-          <div class="list-name">${p.date} ${p.track} ${p.raceNo ? p.raceNo + 'R ' : ''}${p.distance}m ${finalReviewBadge(p)} ${predVoidInfo(p) ? '<span class="badge" style="color:var(--text-dim);border-color:var(--line)">무효(' + escapeHtml(predVoidInfo(p)) + ')</span>' : betLights(v.my)}</div>
+          <div class="list-name">${p.date} ${p.track} ${p.raceNo ? p.raceNo + 'R ' : ''}${p.distance}m${weightSuffix(p)} ${finalReviewBadge(p)} ${predVoidInfo(p) ? '<span class="badge" style="color:var(--text-dim);border-color:var(--line)">무효(' + escapeHtml(predVoidInfo(p)) + ')</span>' : betLights(v.my)}</div>
           ${(() => { const rr = records.filter(r => r.date === p.date && r.track === p.track && String(r.raceNo || '') === String(p.raceNo || '') && (p.raceNo || Number(r.distance) === Number(p.distance))); const use = rr.length ? rr : null;
             return raceBetOf(p, use) || horseBetIdsOf(p, use).length ? '<div style="margin:3px 0">' + betBadgesHTML(p, use, id => ((use || []).find(r => r.horseId === id) || (p.runners || []).find(r => r.horseId === id) || {}).gate) + '</div>' : ''; })()}
           <div class="list-sub">최종 마번: ${pickLine(p.myPicks)} <span class="badge">${p.source}</span></div>
@@ -6797,6 +6800,7 @@ async function addRecord() {
     weather: document.getElementById('r-weather').value,
     rainRecency: document.getElementById('r-rain').value,
     grade: document.getElementById('r-grade').value.trim(),
+    weightCondition: knownWeightCondition(date,document.getElementById('r-track').value,document.getElementById('r-raceno').value),
     rating: document.getElementById('r-rating').value || '',
     fieldSize: document.getElementById('r-field').value || '',
     position: position ? Number(position) : '',
@@ -6967,8 +6971,10 @@ function recordSlotPicks(recs) {
   return out;
 }
 function syncPredictionFromRecords(p, recs) {
-  const before = JSON.stringify([p.myPicks, p.actualIds, p.actualAlts, p.voided, p.date, p.track, p.raceNo, p.distance, p.bokOdds, p.ssangOdds, p.sambokOdds, p.samssangOdds, p.raceBetPlaced,p.isFeature,p.featureName]);
+  const before = JSON.stringify([p.myPicks, p.actualIds, p.actualAlts, p.voided, p.date, p.track, p.raceNo, p.distance, p.bokOdds, p.ssangOdds, p.sambokOdds, p.samssangOdds, p.raceBetPlaced,p.isFeature,p.featureName,p.weightCondition]);
   const r0 = recs[0];
+  const rule=recs.find(r=>r.weightCondition)?.weightCondition;
+  if(rule || recs.every(r=>Object.hasOwn(r,'weightCondition')))p.weightCondition=rule||'';
   { const picks = recordSlotPicks(recs); if (p.pickMode!=='final' && picks.length && JSON.stringify(picks) !== JSON.stringify((p.myPicks || []).filter(Boolean))) { p.myPicks = picks; p.pickOrder = 'slot'; } }
   const byPos = n => (recs.find(r => isValidFinish(r) && Number(r.position) === n) || {}).horseId || '';
   dhApply(p, recs.filter(r => isValidFinish(r) && Number(r.position) > 0).map(r => ({ horseId: r.horseId, pos: Number(r.position) })));
@@ -6978,7 +6984,7 @@ function syncPredictionFromRecords(p, recs) {
   ['bokOdds', 'ssangOdds', 'sambokOdds', 'samssangOdds'].forEach(k => { const v = (recs.find(r => r[k]) || {})[k]; if (v) p[k] = v; });
   const bet = recs.some(r => r.raceBetPlaced); p.raceBetPlaced = bet; p.heavyBet = bet;
   if(recs.some(r=>typeof r.isFeatureRace==='boolean')){p.isFeature=recs.some(r=>r.isFeatureRace);p.featureName=p.isFeature?(recs.flatMap(r=>(r.featureName||'').split(' · ')).find(x=>x&&!x.includes('소속마 원정'))||''):'';}
-  return before !== JSON.stringify([p.myPicks, p.actualIds, p.actualAlts, p.voided, p.date, p.track, p.raceNo, p.distance, p.bokOdds, p.ssangOdds, p.sambokOdds, p.samssangOdds, p.raceBetPlaced,p.isFeature,p.featureName]);
+  return before !== JSON.stringify([p.myPicks, p.actualIds, p.actualAlts, p.voided, p.date, p.track, p.raceNo, p.distance, p.bokOdds, p.ssangOdds, p.sambokOdds, p.samssangOdds, p.raceBetPlaced,p.isFeature,p.featureName,p.weightCondition]);
 }
 // REPORT-112 성능: 기록마다 전체 예측을 find하면 기록수×예측수로 늘어난다.
 // 날짜·개최지·경주번호(없으면 거리) 색인을 렌더 단위로 캐시한다.
@@ -7105,7 +7111,7 @@ function renderRaceGroupedList(filtered, list) {
     return `<div id="race-card-${key}" style="border:1px solid ${open ? 'var(--amber-dim)' : 'var(--line)'};border-radius:5px;margin-bottom:8px;overflow:hidden">
       <div onclick="toggleRace('${key}')" style="cursor:pointer;padding:10px;background:${open ? 'var(--panel-2)' : 'transparent'}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <div class="list-name" style="font-size:15px">${finalReviewBadge(pred)}${missingBadgeHtml}${featureBadgeHtml}${date} · ${track}${raceNo !== '-' ? ' ' + raceNo + 'R' : ''} · ${distance}m · ${escapeHtml(raceSurfaceTitle(rows))} ${raceVideo ? `<a href="${escapeHtml(raceVideo)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--amber);text-decoration:none;font-size:13px">▶</a>` : ''}
+          <div class="list-name" style="font-size:15px">${finalReviewBadge(pred)}${missingBadgeHtml}${featureBadgeHtml}${date} · ${track}${raceNo !== '-' ? ' ' + raceNo + 'R' : ''} · ${distance}m${weightSuffix(rows.find(r=>r.weightCondition)||pred)} · ${escapeHtml(raceSurfaceTitle(rows))} ${raceVideo ? `<a href="${escapeHtml(raceVideo)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--amber);text-decoration:none;font-size:13px">▶</a>` : ''}
             <button class="action" data-record-id="${escapeHtml(sample.id)}" onclick="event.stopPropagation(); openRaceDetail(this.dataset.recordId)">상세보기 · 결과 / 리포트</button>
             <button class="ghost" style="padding:2px 6px;font-size:12px;margin-left:4px" onclick="event.stopPropagation(); openRaceEdit('${date}', '${track}', '${sample.raceNo || ''}', ${Number(sample.distance)})">경주·마필 수정</button>
             ${confirmDeleteKeys.has(key)
@@ -7244,6 +7250,14 @@ function recordsInRace(date, track, raceNo, distance) {
     && Number(r.distance) === Number(distance));
 }
 
+function knownWeightCondition(date, track, raceNo) {
+  if (!date || !track || !(Number(raceNo)>0)) return '';
+  const matches = r => r.weightCondition && r.date===date && rvActualTrack(r.track)===rvActualTrack(track) && Number(r.raceNo)===Number(raceNo);
+  return predictions.find(matches)?.weightCondition || records.find(matches)?.weightCondition || '';
+}
+function weightSuffix(r) {
+  return ['핸디캡','별정A','별정B','별정C'].includes(r?.weightCondition) ? ' · '+r.weightCondition : '';
+}
 function recordsInRaceLoose(date, track, raceNo) {
   return records.filter(r => r.date === date && r.track === track
     && String(r.raceNo || '') === String(raceNo || ''));
@@ -7339,7 +7353,7 @@ function fillRaceEdit(date, track, raceNo, distance) {
   set('re2-date', sample.date); set('re2-track', sample.track); set('re2-raceno', sample.raceNo);
   set('re2-distance', sample.distance); set('re2-surface', first('surface'));
   set('re2-weather', first('weather')); set('re2-rain', first('rainRecency')); set('re2-trackspeed', first('trackSpeed'));
-  set('re2-grade', first('grade')); set('re2-field', first('fieldSize')); set('re2-video', first('videoUrl'));
+  set('re2-grade', first('grade')); set('re2-weightcondition', first('weightCondition') || knownWeightCondition(sample.date,sample.track,sample.raceNo)); set('re2-field', first('fieldSize')); set('re2-video', first('videoUrl'));
   document.getElementById('re2-racebet').checked = list.some(r => r.raceBetPlaced);
   { const o = vr157Obs(sample.date, sample.track, sample.raceNo);
     set('re2-favstyle', o.favStyle); set('re2-favstyle-str', o.favStyleStr || '중'); set('re2-favlane', o.favLane); set('re2-favlane-str', o.favLaneStr || '중');
@@ -7362,7 +7376,7 @@ function fillRaceEdit(date, track, raceNo, distance) {
 }
 function raceCommonValues() {
   const v = id => (document.getElementById(id) || {}).value || '';
-  return { surface: v('re2-surface'), trackSpeed: v('re2-trackspeed'), weather: v('re2-weather'), rainRecency: v('re2-rain'), grade: v('re2-grade').trim(), fieldSize: v('re2-field'), videoUrl: v('re2-video').trim(),
+  return { surface: v('re2-surface'), trackSpeed: v('re2-trackspeed'), weather: v('re2-weather'), rainRecency: v('re2-rain'), grade: v('re2-grade').trim(), weightCondition:v('re2-weightcondition'), fieldSize: v('re2-field'), videoUrl: v('re2-video').trim(),
     raceBetPlaced: !!document.getElementById('re2-racebet').checked, bokOdds: v('re2-bokodds'), ssangOdds: v('re2-ssangodds'), sambokOdds: v('re2-sambokodds'), samssangOdds: v('re2-samssangodds'),
     feature: !!document.getElementById('re2-feature').checked + '|' + v('re2-featurename').trim() };
 }
@@ -7408,7 +7422,7 @@ async function applyRaceCommon() {
     if(r.date!==newDate) reconcileRaceTrainerDate(r,newDate);
     r.date = newDate; r.track = newTrack; r.raceNo = newRaceNo; r.distance = newDistance ? Number(newDistance) : '';
     if (changed('surface')) r.surface = surface; if (changed('trackSpeed')) r.trackSpeed = now.trackSpeed; if (changed('weather')) r.weather = weather; if (changed('rainRecency')) r.rainRecency = rainRecency;
-    if (changed('grade')) r.grade = grade; if (changed('fieldSize')) r.fieldSize = fieldSize; if (changed('videoUrl')) r.videoUrl = videoUrl;
+    if (changed('grade')) r.grade = grade; if (changed('weightCondition')) r.weightCondition=now.weightCondition; if (changed('fieldSize')) r.fieldSize = fieldSize; if (changed('videoUrl')) r.videoUrl = videoUrl;
     if (changed('raceBetPlaced')) r.raceBetPlaced = raceBetPlaced;
     if (changed('bokOdds')) r.bokOdds = bokOdds; if (changed('ssangOdds')) r.ssangOdds = ssangOdds; if (changed('sambokOdds')) r.sambokOdds = sambokOdds; if (changed('samssangOdds')) r.samssangOdds = samssangOdds;
     if (!featureChanged) return;
@@ -7763,7 +7777,7 @@ function recordRowHTML(r) {
       <div class="list-main">
         <div class="list-name">${escapeHtml(hname)} ${missingInfoBadge} <span style="${statusStyle || 'color:var(--amber-dim)'};font-size:14px">${posText}</span>${!invalidFinish && r.predictedPosition ? ` <span style="color:${r.position <= 3 ? 'var(--green)' : 'var(--red)'};font-size:13px">(예상:${escapeHtml(displayPickSlot(r.predictedPosition))})</span>` : ''} ${betBadge} ${featureBadge} ${crossBadge} ${videoLink}</div>
         ${predBadge ? `<div style="margin:2px 0">${predBadge}</div>` : ''}
-        <div class="list-sub">${r.date} · ${r.track}${r.raceNo ? ' ' + r.raceNo + 'R' : ''} · ${r.distance}m · ${r.surface}${weatherText(r) ? ' · ' + weatherText(r) : ''}${r.grade ? ' · ' + escapeHtml(r.grade) : ''}${r.rating ? ' · 레이팅' + r.rating : ''} ${r.jockey ? '· 기수 ' + escapeHtml(jkBase(r.jockey)) + (r.jockeyClaim ? `(${r.jockeyClaim})` : '') : ''}${r.weight ? ' · 부담 ' + weightDisplay(r.weight, r.jockey) : ''}${r.jockeyChanged ? ' <span class="badge" style="color:var(--red);border-color:var(--red)">기수변경</span>' : ''}</div>
+        <div class="list-sub">${r.date} · ${r.track}${r.raceNo ? ' ' + r.raceNo + 'R' : ''} · ${r.distance}m${weightSuffix(r)} · ${r.surface}${weatherText(r) ? ' · ' + weatherText(r) : ''}${r.grade ? ' · ' + escapeHtml(r.grade) : ''}${r.rating ? ' · 레이팅' + r.rating : ''} ${r.jockey ? '· 기수 ' + escapeHtml(jkBase(r.jockey)) + (r.jockeyClaim ? `(${r.jockeyClaim})` : '') : ''}${r.weight ? ' · 부담 ' + weightDisplay(r.weight, r.jockey) : ''}${r.jockeyChanged ? ' <span class="badge" style="color:var(--red);border-color:var(--red)">기수변경</span>' : ''}</div>
         ${popMoveText(r) ? `<div class="list-sub" style="color:var(--amber-dim)">${popMoveText(r)}</div>` : ''}
         ${paceBits.length ? `<div class="list-sub" style="color:var(--amber-dim)">${paceBits.join(' · ')}</div>` : ''}
         ${idxBits.length ? `<div class="list-sub" style="color:var(--amber)">${idxBits.join(' · ')} <span style="color:var(--text-dim)">(${idxMeta.tier} n=${idxMeta.n})</span></div>` : ''}
@@ -7838,7 +7852,7 @@ function renderBetStats() {
     return `<div class="list-row">
       <div class="list-main">
         <div class="list-name">${escapeHtml(hname)} <span style="color:${color};font-size:14px">${betResultLabel(r)} (${r.position}착)</span></div>
-        <div class="list-sub">${r.date} · ${r.track} · ${r.distance}m · ${r.surface} ${r.jockey ? '· 기수 ' + escapeHtml(jkBase(r.jockey)) + (r.jockeyClaim ? `(${r.jockeyClaim})` : '') : ''}${r.betNote ? ' · ' + escapeHtml(r.betNote) : ''}</div>
+        <div class="list-sub">${r.date} · ${r.track} · ${r.distance}m${weightSuffix(r)} · ${r.surface} ${r.jockey ? '· 기수 ' + escapeHtml(jkBase(r.jockey)) + (r.jockeyClaim ? `(${r.jockeyClaim})` : '') : ''}${r.betNote ? ' · ' + escapeHtml(r.betNote) : ''}</div>
         ${ticketText ? `<div class="list-sub" style="color:var(--amber-dim)">배팅권 결과: ${ticketText}</div>` : ''}
       </div>
     </div>`;
@@ -8697,6 +8711,7 @@ async function savePickFromAnalysis(isDraft) {
     analysisSnapshot: {version:2,stage:document.getElementById('p-stage').value,targetDate:lastAnalysis.targetDate,createdAt:lastAnalysis.createdAt,brief:lastAnalysis.brief,inputSignature:lastAnalysis.inputSignature,briefInputs:lastAnalysis.briefInputs,changes:lastAnalysis.changes},
     grade: document.getElementById('p-grade').value.trim(),
     ratingCond: (document.getElementById('p-ratingcond')?.value||'').trim(),
+    weightCondition: document.getElementById('p-weightcondition').value,
     fieldSize: document.getElementById('p-field').value,
     date,
     track: lastAnalysis.track,
@@ -8780,6 +8795,7 @@ async function loadDraft(id) {
   document.getElementById('ev-cutoff').value = p.date || '';
   document.getElementById('p-grade').value = p.grade || '';
   {const rc=document.getElementById('p-ratingcond');if(rc)rc.value=p.ratingCond||'';}
+  document.getElementById('p-weightcondition').value=p.weightCondition||'';
   document.getElementById('p-field').value = p.fieldSize || '';
   fillPredictRaceOptions(p);
 
@@ -9302,7 +9318,7 @@ function abilityTableLines(stats, track, distance, pool) {
     const hist=pool.filter(r=>r.horseId===s.horse.id&&isValidFinish(r)).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||(Number(b.raceNo)||0)-(Number(a.raceNo)||0)||String(a.id).localeCompare(String(b.id)));
     const exact=hist.filter(r=>rvActualTrack(r.track)===rvActualTrack(track)&&Number(r.distance)===dist);
     const last=hist[0],same=exact[0];
-    const describe=r=>r.date+' '+r.track+' '+(r.raceNo||'?')+'R '+(r.distance||'?')+'m '+(r.grade||'등급 미확인')+' '+(r.surface||'주로 미확인')+' '+r.position+'착'+(r.weight?' · 부담 '+r.weight+'kg':'')+' [R:'+r.id+']';
+    const describe=r=>r.date+' '+r.track+' '+(r.raceNo||'?')+'R '+(r.distance||'?')+'m '+(r.grade||'등급 미확인')+weightSuffix(r)+' '+(r.surface||'주로 미확인')+' '+r.position+'착'+(r.weight?' · 부담 '+r.weight+'kg':'')+' [R:'+r.id+']';
     lines.push('  '+(s.thisGate?s.thisGate+'번 ':'')+s.horse.name+': 정상완주 보관 '+hist.length+'전 · 같은 실제 개최지/거리 '+exact.length+'전(세부 조건 일치 여부는 별도 확인)');
     if(last)lines.push('    직전: '+describe(last));
     else lines.push('    실전 기록 없음 — 주행심사와 현재 준비 자료를 구분해 확인');
@@ -9346,7 +9362,7 @@ function vr192Lanes(r) {
 function pastRaceLine(r, pool, why) {
   const validFinish = isValidFinish(r);
   const posLabel = validFinish ? (Number(r.position)>0?`${r.position}착`:'착순 미확인') : `${r.raceStatus}${r.position ? `(통과${r.position}위,무효)` : ''}`;
-  const bits = [`[${r.id}] ${r.date} ${r.track}${r.raceNo ? ' ' + r.raceNo + 'R' : ''} ${r.distance || '?'}m ${r.surface || '주로?'} · ${vr196SpeedText(r)}${r.grade ? ' ' + r.grade : ''}${r.fieldSize ? ' ' + r.fieldSize + '두' : ''} ${posLabel}`];
+  const bits = [`[${r.id}] ${r.date} ${r.track}${r.raceNo ? ' ' + r.raceNo + 'R' : ''} ${r.distance || '?'}m ${r.surface || '주로?'} · ${vr196SpeedText(r)}${r.grade ? ' ' + r.grade : ''}${weightSuffix(r)}${r.fieldSize ? ' ' + r.fieldSize + '두' : ''} ${posLabel}`];
   if(r.isDebut===true)bits.push('데뷔전');
   if (recTimeSec(r) !== null) { const gt = winnerGapText(r, pool); bits.push(`주파 ${formatTimeDisplay(recTimeSec(r))}${gt ? ' · ' + gt : ''}`); }
   if (r.margin) bits.push(`앞 말과 착차 ${r.margin}`);
@@ -9636,7 +9652,7 @@ function br122TodayLines(stats,date,track,raceNo) {
   prior.forEach(r=>{const k=br122Key(r);if(!races.has(k))races.set(k,[]);races.get(k).push(r);});
   const desc=r=>'[R:'+r.id+'] '+(r.gate||'?')+'번 '+horseName(r.horseId)+' '+(isValidFinish(r)?r.position+'착':r.raceStatus)+' / 각질 '+(historicalStyle(r)||'미기입')+' / 구간순위 '+(br122Sections(r,false)||'미기입')+(vr192Lanes(r)?' / 진로 '+vr192Lanes(r):'');
   for(const rows of [...races.values()].sort((a,b)=>Number(a[0].raceNo)-Number(b[0].raceNo))){
-    const r=rows[0];lines.push('  '+r.raceNo+'R '+r.distance+'m '+(r.grade||'등급?')+' '+(r.surface||'주로?')+' '+(r.fieldSize||'?')+'두');
+    const r=rows[0];lines.push('  '+r.raceNo+'R '+r.distance+'m '+(r.grade||'등급?')+weightSuffix(r)+' '+(r.surface||'주로?')+' '+(r.fieldSize||'?')+'두');
     const top=rows.filter(r=>br122Placed(r)).sort((a,b)=>Number(a.position)-Number(b.position));
     top.forEach(x=>{shown.add(x.id);lines.push('    '+desc(x)+(x.margin?' / 앞말 착차 '+x.margin:''));});
     lines.push('    입상 각질(착순 순): '+(top.map(x=>historicalStyle(x)||'미기입').join('/')||'결과 미보관')+' / 확인 '+top.length+'두');
@@ -9650,7 +9666,7 @@ function br122TodayLines(stats,date,track,raceNo) {
     lines.push('  '+j+': '+br122Stat(rows));
     rows.forEach(r=>{
       if(shown.has(r.id)){lines.push('    '+r.raceNo+'R → 앞 경주 결과 [R:'+r.id+']'+(br122Popularity(r,prior)?' / 인기 '+br122Popularity(r,prior)+'위':''));return;}
-      lines.push('    '+r.raceNo+'R '+desc(r)+' / '+r.distance+'m '+(r.grade||'등급?')+' '+(r.surface||'주로?')+' '+(r.fieldSize||'?')+'두'+(br122Popularity(r,prior)?' / 인기 '+br122Popularity(r,prior)+'위':''));
+      lines.push('    '+r.raceNo+'R '+desc(r)+' / '+r.distance+'m '+(r.grade||'등급?')+weightSuffix(r)+' '+(r.surface||'주로?')+' '+(r.fieldSize||'?')+'두'+(br122Popularity(r,prior)?' / 인기 '+br122Popularity(r,prior)+'위':''));
     });
   }
   if(noRideData.length)lines.push('  앞 경주 기승 자료 없음: '+noRideData.join(', '));
@@ -9693,7 +9709,7 @@ function br122Stage(stats,track,distance) {
     if(!baseline.input){changes=['이전 버전 분석 이후 재작성 (이전 입력 비교값 없음)'];}
     else{
       const priorInput=br125CanonicalInput(baseline.input);
-      const names={'p-racebet':'승부경주','p-feature':'대상경주','p-featurename':'대상경주명','p-surface':'주로','p-weather':'날씨','p-rain':'강우','p-favstyle':'유리 각질','p-favlane':'유리 진로','p-daynote':'당일 메모','p-grade':'등급','p-ratingcond':'레이팅 조건','p-field':'출전두수','p-distance':'거리'};
+      const names={'p-racebet':'승부경주','p-feature':'대상경주','p-featurename':'대상경주명','p-surface':'주로','p-weather':'날씨','p-rain':'강우','p-favstyle':'유리 각질','p-favlane':'유리 진로','p-daynote':'당일 메모','p-grade':'등급','p-ratingcond':'레이팅 조건','p-weightcondition':'부담중량 조건','p-field':'출전두수','p-distance':'거리'};
       const keys=new Set([...Object.keys(priorInput),...Object.keys(input)]);
       for(const k of keys)if(JSON.stringify(priorInput[k])!==JSON.stringify(input[k])){
         if(k==='보관 자료'){changes.push('보관된 경주 자료 갱신');continue;}
@@ -9713,7 +9729,7 @@ function buildBrief(stats,track,distance,surface,favStyle,favLane,favStyleStr,fa
   stats=stats.slice().sort((a,b)=>(Number(a.thisGate)||99)-(Number(b.thisGate)||99));
   const pool=br122Rows(analysisRecordPool()),raceNo=br122Val('p-raceno'),state=br122Stage(stats,track,distance);
   const lines=['■ 경주 분석 / 브리핑'];
-  lines.push('','■ 경주 조건',activeAnalysisDate+' '+track+' '+raceNo+'R / '+distance+'m / '+(br122Val('p-grade')||'등급 미입력')+(br122Val('p-ratingcond')?' / 레이팅 조건 '+br122Val('p-ratingcond'):'')+' / '+surface+' / 출전 '+stats.length+'두');
+  lines.push('','■ 경주 조건',activeAnalysisDate+' '+track+' '+raceNo+'R / '+distance+'m / '+(br122Val('p-grade')||'등급 미입력')+(br122Val('p-ratingcond')?' / 레이팅 조건 '+br122Val('p-ratingcond'):'')+(br122Val('p-weightcondition')?' / '+br122Val('p-weightcondition'):'')+' / '+surface+' / 출전 '+stats.length+'두');
   const kind=predictRaceOptions();lines.push('경주 구분: '+(kind.raceBetPlaced?'승부경주':'승부경주 미체크')+' / '+(kind.isFeature?'대상경주'+(kind.featureName?' · '+kind.featureName:''):'대상경주 미체크'));
   const weather=br122Val('p-weather'),rain=br122Val('p-rain');lines.push('날씨: '+(weather||'미입력')+(rain&&rain!=='해당없음'?' / '+rain:''));
   const cancelled=selectedPredictionHorses().filter(h=>document.getElementById('jw-cancel-'+h.id)?.checked);if(cancelled.length)lines.push('출전취소: '+cancelled.map(h=>h.name).join(', '));
@@ -10150,7 +10166,7 @@ function buildEvidenceBrief(horseId, cutoff) {
   selected.forEach(r=>{
     const ev=r.evidenceV1||{};
     lines.push('    심판리포트: '+(ev.noReport?'없음 확인 (정상 주행 의미 아님)':ev.raw?'원문 보관':'미입력'));
-    lines.push('    ['+r.id+'] '+evTitle(r)+' / 거리 '+(r.distance||'?')+'m / 등급 '+(r.grade||'미기입')+
+    lines.push('    ['+r.id+'] '+evTitle(r)+' / 거리 '+(r.distance||'?')+'m / 등급 '+(r.grade||'미기입')+weightSuffix(r)+
       ' / 주로 '+(r.surface||'?')+' / 착순 '+(r.position||'?')+' / 상태 '+(r.raceStatus||'미기입')+
       ' / 출전 '+(r.fieldSize||'?')+'두 / 게이트 '+(r.gate||'?')+' / 부담중량 '+(r.weight||'?')+
       ' / 기수 '+(r.jockey||'?')+' / 각질 '+(historicalStyleText(r)||'?')+
@@ -10301,7 +10317,7 @@ function detailLink(url,label) {
 }
 // REPORT-107: 저장 원본을 변경하지 않는 경주 페이스 참고 분석.
 // 페이스는 동일 개최지·거리·등급·주로의 과거 경주 분포와 비교한 잠정 해석이다.
-const RP_FIELDS = 'id date track raceNo distance grade surface surfaceMoisture fieldSize horseId gate position raceStatus time s1f s1fTime g3f g3fTime g1f g1fTime l3f l1f c4 margin obsAdverse obsFavor obsNote'.split(' ');
+const RP_FIELDS = 'id date track raceNo distance grade weightCondition surface surfaceMoisture fieldSize horseId gate position raceStatus time s1f s1fTime g3f g3fTime g1f g1fTime l3f l1f c4 margin obsAdverse obsFavor obsNote'.split(' ');
 function rpNum(v) {
   if(v===null||v===undefined||String(v).trim()==='')return null;
   const s=String(v).trim();let n;
@@ -10324,9 +10340,9 @@ function rpQuantile(values,q) {const a=values.slice().sort((a,b)=>a-b),i=(a.leng
 function rpProfile(index,key) {
   if(index.profiles.has(key))return index.profiles.get(key);
   const raw=index.groups.get(key)||[],first=raw[0]||{},notes=[],byHorse=new Map(),rows=[];
-  const metadata=k=>{const v=[...new Set(raw.map(r=>String(r[k]??'').trim()).filter(Boolean))];if(v.length>1)notes.push(({distance:'거리',grade:'등급',surface:'주로',fieldSize:'출전두수'}[k]||k)+' 값 충돌');return v.length===1?v[0]:'';};
+  const metadata=k=>{const v=[...new Set(raw.map(r=>String(r[k]??'').trim()).filter(Boolean))];if(v.length>1)notes.push(({distance:'거리',grade:'등급',weightCondition:'부담중량 조건',surface:'주로',fieldSize:'출전두수'}[k]||k)+' 값 충돌');return v.length===1?v[0]:'';};
   if(index.conflicts.has(key))notes.push('같은 경주번호의 거리 충돌');
-  const distance=Number(metadata('distance'))||0,grade=metadata('grade'),surface=metadata('surface'),field=rpNum(metadata('fieldSize'));
+  const distance=Number(metadata('distance'))||0,grade=metadata('grade'),weightCondition=metadata('weightCondition'),surface=metadata('surface'),field=rpNum(metadata('fieldSize'));
   if(!rpNum(first.raceNo)||!Number.isInteger(Number(first.raceNo)))notes.push('경주번호 미입력: 다른 기록과 합치지 않음');
   for(const r of raw){const id=r.horseId||('마번:'+r.gate);if(!r.horseId&&!r.gate){notes.push('마필 식별 정보 부족');continue;}if(!byHorse.has(id))byHorse.set(id,[]);byHorse.get(id).push(r);}
   for(const [id,list] of byHorse){
@@ -10369,7 +10385,7 @@ function rpProfile(index,key) {
   if(distance>=1000)add('middle','중반 '+(distance-800)+'m',distance-800,start,g3);
   else notes.push('중반 구간이 짧아 독립 등급 생략');
   if(distance>800)add('late','종반 600m',600,g3,finish);
-  const p={key,date:first.date||'',track:rvActualTrack(first.track||''),raceNo:first.raceNo||'',distance,grade,surface,field,stored:rows.length,normal:normal.length,complete,rows,phases,notes:[...new Set(notes)],eligible:!!first.date&&!!rpNum(first.raceNo)&&Number.isInteger(Number(first.raceNo))&&!!distance&&!!grade&&!!surface&&!['미파악','미확인'].includes(surface)&&!conflict&&!notes.some(x=>/불일치|역전|충돌|확인 필요/.test(x))};
+  const p={key,date:first.date||'',track:rvActualTrack(first.track||''),raceNo:first.raceNo||'',distance,grade,weightCondition,surface,field,stored:rows.length,normal:normal.length,complete,rows,phases,notes:[...new Set(notes)],eligible:!!first.date&&!!rpNum(first.raceNo)&&Number.isInteger(Number(first.raceNo))&&!!distance&&!!grade&&!!surface&&!['미파악','미확인'].includes(surface)&&!conflict&&!notes.some(x=>/불일치|역전|충돌|확인 필요/.test(x))};
   index.profiles.set(key,p);return p;
 }
 function rpReport(index,key) {
@@ -10409,7 +10425,7 @@ function rpReport(index,key) {
   const notes=p.notes.slice();if(!p.eligible)notes.push('조건 미입력·기록 이상이 있으면 상대 페이스 등급을 부여하지 않음');
   if(known.length===1)notes.push('일부 구간만 판정됨: 경주 전체의 빠름·느림으로 확대하지 말 것');
   notes.push('자동 참고 해석: 순위 변화만으로 경합·여력·패인을 확정하지 않음');
-  const report={key:p.key,date:p.date,track:p.track,raceNo:p.raceNo,distance:p.distance,grade:p.grade,surface:p.surface,stored:p.stored,field:p.field,summary,phases,horses,notes:[...new Set(notes)],refs:[...used.values()].map(q=>({key:q.key,date:q.date,raceNo:q.raceNo,fingerprint:rpFingerprint(index.groups.get(q.key))}))};
+  const report={key:p.key,date:p.date,track:p.track,raceNo:p.raceNo,distance:p.distance,grade:p.grade,weightCondition:p.weightCondition,surface:p.surface,stored:p.stored,field:p.field,summary,phases,horses,notes:[...new Set(notes)],refs:[...used.values()].map(q=>({key:q.key,date:q.date,raceNo:q.raceNo,fingerprint:rpFingerprint(index.groups.get(q.key))}))};
   index.reports.set(key,report);return report;
 }
 function rpText(report,withHorses=true,compact=false) {
@@ -10426,7 +10442,7 @@ function rpText(report,withHorses=true,compact=false) {
 }
 function rpHTML(seed,index=rpIndex(),sectionId='rd-pace') {
   const report=rpReport(index,rpKey(seed)),e=escapeHtml;
-  return '<section class="card" id="'+e(sectionId)+'"><h2>경주 페이스 · 자동 참고</h2><p><b>'+e(report.summary)+'</b></p><p class="list-sub">저장 '+report.stored+'두 / 출전 '+(report.field||'미상')+'두 · '+e([report.track,report.distance+'m',report.grade,report.surface].join(' · '))+'</p>'+
+  return '<section class="card" id="'+e(sectionId)+'"><h2>경주 페이스 · 자동 참고</h2><p><b>'+e(report.summary)+'</b></p><p class="list-sub">저장 '+report.stored+'두 / 출전 '+(report.field||'미상')+'두 · '+e([report.track,report.distance+'m',report.grade,report.weightCondition,report.surface].filter(Boolean).join(' · '))+'</p>'+
     detailTable(['구간','기록','비교 중앙값','표본 경주','판단'],report.phases.map(x=>[e(x.label),x.value===null?'—':x.value.toFixed(1)+'초',x.median===null?'—':x.median.toFixed(1)+'초',String(x.n),e(x.rating)]))+
     '<h3>마필별 경주 내용</h3>'+detailTable(['마번 · 마명','기록으로 본 흐름','사용자 관찰'],report.horses.map(x=>[e(x.gate+' '+horseName(x.horseId)),e(x.text),e(x.observation||'미기입')]))+
     '<details><summary>판단 기준 · 계산 근거</summary><pre style="white-space:pre-wrap">'+e(rpText(report,false))+'</pre></details><p class="list-sub">'+e(report.notes.join(' · '))+'</p></section>';
@@ -10465,7 +10481,7 @@ function renderRaceDetailSummary() {
   if(!rows.length) {box.innerHTML='<p>해당 경주 기록이 없습니다. 목록에서 다시 선택해주세요.</p>';return;}
   const r=rows[0];
   const field=(key)=>[...new Set(rows.map(r=>r[key]).filter(v=>v!==''&&v!==null&&v!==undefined).map(String))].join(' / ')||'미기입';
-  const conflicting=['distance','grade','surface','weather','fieldSize'].filter(k=>new Set(rows.map(r=>r[k]).filter(v=>v!==''&&v!=null).map(String)).size>1);
+  const conflicting=['distance','grade','weightCondition','surface','weather','fieldSize'].filter(k=>new Set(rows.map(r=>r[k]).filter(v=>v!==''&&v!=null).map(String)).size>1);
   const rawVariants=new Set(rows.map(r=>r.evidenceV1?.noReport?'[없음 확인]':r.evidenceV1?.raw||'').filter(Boolean));
   const complete=rows.every(evReportComplete);
   const table=detailTable(['착순 / 상태','마명','게이트','기수','조교사(당시)','부담 kg','주파기록','착차','단승','연승','마체중 kg','실제 각질','기록'],rows.map(r=>[
@@ -10477,7 +10493,7 @@ function renderRaceDetailSummary() {
   const times=detailTable(['마명',...timeLabels.map(l=>l+' 지점(초)'), '초 3F(초)','후 3F(초)','후 2F(초)','후 1F(초)',...['10-8F','8-6F','6-4F','4-2F'].map(l=>l+' 구간(초)')],rows.map(r=>{const points=buildRankChrono(r,true);return [detailValue(horseName(r.horseId)),...timeLabels.map(l=>detailValue(points.find(p=>p.label===l)?.time)),...['s3f','l3f','l2f','l1f','seg108f','seg86f','seg64f','seg42f'].map(k=>detailValue(r[k]))];}));
   const sections='<h3>지점 통과 순위</h3>'+rankTable+'<h3>지점 기록 · 구간 소요시간</h3>'+times;
   const obsFields={stylePlan:'내 예상 각질',aiPlanStyle:'AI 예상 각질',diseaseNotes:'질병명 · 확인 내용',trainingCount:'조교 횟수',trainingGallop:'습보 실시 표시',trainingSwim:'수영 실시 표시',stretchStyle:'직선 전개',obsStart:'출발',obsReaction:'반응',obsTemper:'성향',obsPushPoint:'추진 시점',obsPushIntensity:'추진 강도',obsAdverse:'불리',obsAdverseImpact:'불리 영향',obsFavor:'유리',obsFavorImpact:'유리 영향',obsNext:'다음 기대',obsNote:'관찰 메모',gearNote:'장구',note:'복기 메모',betNote:'승부 메모'};
-  box.innerHTML='<header class="card"><h2>'+detailValue(r.date)+' · '+detailValue(r.track)+' '+detailValue(r.raceNo)+'경주 '+(rows.some(recordNeedsInfo)?missingRecordBadge('마필 미기입'):'')+'</h2><div class="rd-facts">'+[['거리',field('distance')+'m'],['등급 / 조건',field('grade')],['주로',field('surface')],['날씨',field('weather')],['저장 / 출전',rows.length+' / '+field('fieldSize')+'두'],['심판리포트',complete?'입력 / 없음 확인 완료':'미기입 정보 있음']].map(([k,v])=>'<div><span>'+k+'</span><strong>'+detailValue(v)+'</strong></div>').join('')+'</div>'+
+  box.innerHTML='<header class="card"><h2>'+detailValue(r.date)+' · '+detailValue(r.track)+' '+detailValue(r.raceNo)+'경주 '+(rows.some(recordNeedsInfo)?missingRecordBadge('마필 미기입'):'')+'</h2><div class="rd-facts">'+[['거리',field('distance')+'m'],['등급 / 조건',field('grade')],['부담중량 조건',field('weightCondition')],['주로',field('surface')],['날씨',field('weather')],['저장 / 출전',rows.length+' / '+field('fieldSize')+'두'],['심판리포트',complete?'입력 / 없음 확인 완료':'미기입 정보 있음']].map(([k,v])=>'<div><span>'+k+'</span><strong>'+detailValue(v)+'</strong></div>').join('')+'</div>'+
     (conflicting.length?'<p class="rd-notice">경주 조건이 기록마다 다릅니다. 위에 모든 값을 표시했습니다. 경주·마필 수정에서 확인해주세요.</p>':'')+
     (rawVariants.size>1?'<p class="rd-notice">출전 기록 간 리포트가 서로 다릅니다. 아래에서 원문을 모두 확인한 후 저장하세요. 저장한 원문은 이 경주 전체에 적용됩니다.</p>':'')+
     '<button class="ghost" onclick="detailEditRace()">경주·마필 수정</button> '+[...new Set(rows.map(r=>r.videoUrl).filter(Boolean))].map(u=>detailLink(u,'▶ 경주 영상')).join(' · ')+'</header>'+
@@ -10534,7 +10550,7 @@ function predictionReviewHTML(p, raceRecs) {
   const brief = p.analysisSnapshot?.brief || '', ai = savedAnalysisText(p);
   const block = (kind, title, text, empty) => '<details class="rd-note"><summary>' + title + (text ? ' (' + text.length.toLocaleString() + '자)' : ' — 없음') + '</summary>' +
     (text ? '<div style="margin:6px 0"><button class="ghost" onclick="copyPredText(\'' + p.id + '\',\'' + kind + '\')">복사</button> <button class="ghost" onclick="downloadPredText(\'' + p.id + '\',\'' + kind + '\')">텍스트 파일로 저장</button> <span class="list-sub" id="pr-copy-' + kind + '-' + p.id + '"></span></div><pre class="rd-raw" style="max-height:480px;overflow:auto;border:1px solid var(--line);padding:8px">' + escapeHtml(kind === 'brief' ? briefStripLinks(text) : text) + '</pre>' : '<p class="list-sub">' + empty + '</p>') + '</details>';
-  return '<div class="list-sub">' + escapeHtml([p.date, p.track, (p.raceNo || '?') + 'R', p.distance ? p.distance + 'm' : '', ''].filter(Boolean).join(' · ')) + (p.settled ? '' : ' <span class="badge">복기 전</span>') + '</div>' +
+  return '<div class="list-sub">' + escapeHtml([p.date, p.track, (p.raceNo || '?') + 'R', p.distance ? p.distance + 'm' : '', p.weightCondition].filter(Boolean).join(' · ')) + (p.settled ? '' : ' <span class="badge">복기 전</span>') + '</div>' +
     (p.settled ? '<button class="action" data-id="'+escapeHtml(p.id)+'" onclick="prOpen(this.dataset.id)">AI 복기 열기</button>' : '') +
     (p.pickMode==='final'?'':picks(p.aiPicks, 'AI 지목') + (p.settled && v.ai ? ' ' + betLights(v.ai) : '')) + picks(p.myPicks, p.pickMode==='final'?'최종 마번':'사용자 지목') + escapeHtml(finalFourComparison(p,labRaceRows(p))) + (p.settled && v.my ? ' ' + betLights(v.my) : '') +
     (p.scenario ? '<div class="list-sub">전제: ' + escapeHtml(p.scenario) + '</div>' : '') + (p.note ? '<div class="list-sub">예상 전개 / 판단 근거: ' + escapeHtml(p.note) + '</div>' : '') + (p.lesson ? '<div class="list-sub">복기: ' + escapeHtml(p.lesson) + '</div>' : '') +
@@ -10717,7 +10733,7 @@ function runAnalysis() {
 }
 function comparisonLine(r) {
   const v=x=>x==null||x===''?'미기입':String(x);
-  return '['+r.id+'] '+r.date+' '+r.track+' '+v(r.raceNo)+'R / '+v(r.distance)+'m '+v(r.grade)+' '+v(r.surface)+
+  return '['+r.id+'] '+r.date+' '+r.track+' '+v(r.raceNo)+'R / '+v(r.distance)+'m '+v(r.grade)+weightSuffix(r)+' '+v(r.surface)+
     ' / '+(isValidFinish(r)?v(r.position)+'착':v(r.raceStatus))+' / 착차 '+v(r.margin)+' / 게이트 '+v(r.gate)+' / 부담 '+v(r.weight)+'kg / 기수 '+v(r.jockey)+
     ' / 예상→실제 각질 '+v(r.stylePlan)+'→'+v(historicalStyleText(r))+' / 주파 '+v(formatTimeDisplay(r.time))+' / 초1F '+v(r.s1fTime)+' / 후3F '+v(r.l3f)+
     ' / 자동 각질 근거 '+v(r.autoRunStyle?.reason)+' / 구간 '+v(sectionalSummary(r))+' / 사용자 관찰: 불리 '+v(r.obsAdverse)+(r.obsAdverseImpact?'('+r.obsAdverseImpact+')':'')+' · 유리 '+v(r.obsFavor)+(r.obsFavorImpact?'('+r.obsFavorImpact+')':'')+' / 메모 '+v(r.obsNote||r.note)+' / '+conditionBrief(r);
@@ -10767,7 +10783,7 @@ function buildComparisonBrief(horseId,track,distance,surface,selectedIds) {
 function mountAnalysisArchive() {
   const box=document.createElement('div');box.className='card';box.innerHTML='<h2>저장한 최신 브리핑</h2><p class="list-sub">같은 경주에서 다시 비교 분석하고 예측 저장하면 마지막 브리핑으로 교체합니다. 이전 브리핑은 쌓지 않습니다.</p><select id="analysis-archive"><option value="">저장된 예상 선택</option></select><button class="ghost" id="analysis-archive-load">브리핑 보기</button><textarea id="analysis-archive-text" rows="12" readonly hidden></textarea>';
   document.getElementById('tab-review').prepend(box);
-  const refresh=()=>{document.getElementById('analysis-archive').innerHTML='<option value="">저장된 예상 선택</option>'+predictions.filter(p=>p.analysisSnapshot?.brief).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.date+' '+p.track+' '+p.raceNo+'R'+(p.draft?' (작성중)':''))+'</option>').join('');};
+  const refresh=()=>{document.getElementById('analysis-archive').innerHTML='<option value="">저장된 예상 선택</option>'+predictions.filter(p=>p.analysisSnapshot?.brief).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.date+' '+p.track+' '+p.raceNo+'R'+weightSuffix(p)+(p.draft?' (작성중)':''))+'</option>').join('');};
   document.querySelector('[data-tab="review"]').addEventListener('click',refresh);
   document.getElementById('analysis-archive-load').onclick=()=>{const p=predictions.find(p=>p.id===document.getElementById('analysis-archive').value);const out=document.getElementById('analysis-archive-text');out.hidden=false;out.value=p?.analysisSnapshot?.brief||'저장된 예상을 선택해주세요.';};
 }
@@ -10930,7 +10946,7 @@ let forecastReviewId=null,forecastReviewBase=null,forecastSaving=false;
 function refreshForecastLoader(){
   const loader=document.getElementById('forecast-loadselect');if(!loader)return;
   const current=loader.value,open=predictions.filter(p=>!p.settled);
-  const html='<option value="">저장한 경주 선택</option>'+open.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml([p.date,p.track,(p.raceNo||'?')+'R'].join(' · '))+'</option>').join('');
+  const html='<option value="">저장한 경주 선택</option>'+open.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml([p.date,p.track,(p.raceNo||'?')+'R'+weightSuffix(p)].join(' · '))+'</option>').join('');
   lab143SetHTML(loader,html);
   loader.value=open.some(p=>p.id===current)?current:open.some(p=>p.id===editingDraftId)?editingDraftId:'';
 }
@@ -10940,7 +10956,7 @@ function refreshForecastChoices() {
   const current=select.value;
   // 복기가 끝난 경주는 아래 '복기 기록'에서 보므로 여기서는 뺀다.
   const open=predictions.filter(p=>!p.settled).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(Number(a.raceNo)||99)-(Number(b.raceNo)||99));
-  select.innerHTML='<option value="">예측중 / 예상 확정 경주 선택</option>'+open.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml([p.date,p.track,(p.raceNo||'?')+'R',p.draft?'예측중':'예상 확정 (결과 대기)'].join(' · '))+'</option>').join('');
+  select.innerHTML='<option value="">예측중 / 예상 확정 경주 선택</option>'+open.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml([p.date,p.track,(p.raceNo||'?')+'R'+weightSuffix(p),p.draft?'예측중':'예상 확정 (결과 대기)'].join(' · '))+'</option>').join('');
   if(open.some(p=>p.id===current))select.value=current;
   else if(current){select.value='';if(forecastReviewId===current){forecastReviewId=null;const ed=document.getElementById('forecast-editor');if(ed)ed.innerHTML='';}}
   try{if(typeof refreshBroadcastSelects==='function')refreshBroadcastSelects();}catch(e){console.error(e);}
@@ -11081,7 +11097,7 @@ function openForecastReview(id) {
       '<p class="list-sub" id="fr-prev-' + i + '"></p>' + (actual ? '<p>' + escapeHtml(actual) + '</p>' : '') + '</div>';
   };
   document.getElementById('forecast-editor').innerHTML =
-    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">' + escapeHtml([p.date, p.track, (p.raceNo || '?') + 'R', p.distance ? p.distance + 'm' : ''].filter(Boolean).join(' ')) + '</h3></div>' +
+    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">' + escapeHtml([p.date, p.track, (p.raceNo || '?') + 'R', p.distance ? p.distance + 'm' : '', p.weightCondition].filter(Boolean).join(' ')) + '</h3></div>' +
     '<p class="list-sub">' + (p.settled ? '복기 완료: 예측 당시 판단은 잠금 상태이며 실제 전개와 비교합니다.' : 'AI 분석 원문에 붙여넣기 → 아래 칸 채우기 → 내용 확인·수정 → 저장 순서로 진행하세요.') + '</p>' +
     '<label>저장한 AI 전달용 브리핑</label><textarea readonly rows="7">' + escapeHtml(briefStripLinks(p.analysisSnapshot?.brief || '이전 버전에서 저장한 브리핑 없음')) + '</textarea>' +
     '<label>AI 분석 원문 · 저장 JSON</label><p class="hint">붙여넣기만으로 아래 칸이나 저장 자료는 바뀌지 않습니다. 아래 채우기 버튼을 누른 뒤 내용을 수정하고 저장하세요. 분석 본문과 JSON 코드블록을 함께 넣어도 됩니다.</p><textarea id="fr-ai-analysis" rows="8" ' + locked + '>' + escapeHtml(p.aiAnalysis || '') + '</textarea>' +
@@ -11177,7 +11193,7 @@ function resetPredictForm() {
   document.querySelectorAll('#predict-checklist .jw-inputs[data-built]').forEach(b => { b.innerHTML = ''; delete b.dataset.built; b.classList.remove('show'); });
   predictionSelectionOrder = [];
   fillPredictRaceOptions();
-  ['p-raceno', 'p-distance', 'p-grade', 'p-ratingcond', 'p-field', 'pc-search'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['p-raceno', 'p-distance', 'p-grade', 'p-ratingcond', 'p-weightcondition', 'p-field', 'pc-search'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   ['p-weather', 'p-rain', 'p-favstyle', 'p-favlane'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   ['p-favstyle-str', 'p-favlane-str'].forEach(id => { const el = document.getElementById(id); if (el) el.value = '중'; });
   { const el = document.getElementById('p-bokflow'); if (el) el.value = ''; }
@@ -11248,7 +11264,7 @@ async function saveForecastFromPredict(options={}){
     const fresh=lastAnalysis&&lastAnalysis.inputSignature===analysisInputSignature();
     const snapshot=fresh?{version:3,targetDate:date,stage:get('p-stage'),createdAt:lastAnalysis.createdAt,brief:lastAnalysis.brief,briefInputs:lastAnalysis.briefInputs,changes:lastAnalysis.changes}:null;
     const raceOptions=predictRaceOptions();
-    const next={...(existing||{}),...raceOptions,raceOptionsVersion:1,heavyBet:raceOptions.raceBetPlaced,id:existing?.id||genId(),date,track,raceNo,distance:Number(get('p-distance'))||'',grade:get('p-grade'),ratingCond:get('p-ratingcond'),surface:get('p-surface'),weather:get('p-weather'),rainRecency:get('p-rain'),
+    const next={...(existing||{}),...raceOptions,raceOptionsVersion:1,heavyBet:raceOptions.raceBetPlaced,id:existing?.id||genId(),date,track,raceNo,distance:Number(get('p-distance'))||'',grade:get('p-grade'),ratingCond:get('p-ratingcond'),weightCondition:get('p-weightcondition'),surface:get('p-surface'),weather:get('p-weather'),rainRecency:get('p-rain'),
       fieldSize:activeIds.size,stage:get('p-stage'),favStyle:get('p-favstyle'),favLane:get('p-favlane'),bokFlow:get('p-bokflow').trim(),favStyleStr:get('p-favstyle')?get('p-favstyle-str'):'',favLaneStr:get('p-favlane')?get('p-favlane-str'):'',runners,draft:true,settled:false,
       aiPicks:(existing?.aiPicks||[]).filter(id=>runners.some(r=>r.horseId===id)),myPicks:(existing?.myPicks||[]).filter(id=>runners.some(r=>r.horseId===id)),
       actual:existing?.actual||[],note:existing?.note||'',aiAnalysis:existing?.aiAnalysis||'',analysisSnapshot:snapshot,analysisBaseline:snapshot||existing?.analysisSnapshot||existing?.analysisBaseline||null,aiNeedsReview:!fresh||existing?.analysisSnapshot?.brief!==snapshot?.brief};
@@ -11460,7 +11476,7 @@ function mountHistoricalStyles(){
 
 // A dedicated editor keeps per-horse form drafts until one explicit save.
 let raceEditSession = null;
-const raceCommonIds = ['date','track','raceno','distance','surface','grade','weather','rain','field','video','racebet','feature','featurename','bokodds','ssangodds','sambokodds','samssangodds','report','no-report'];
+const raceCommonIds = ['date','track','raceno','distance','surface','grade','weightcondition','weather','rain','field','video','racebet','feature','featurename','bokodds','ssangodds','sambokodds','samssangodds','report','no-report'];
 function captureHorseForm() {
   if (!raceEditSession || !editingRecordId) return;
   raceEditSession.forms[editingRecordId] = {
@@ -11634,8 +11650,8 @@ function bcStyleShort(v){return String(v||'').replace('중단권 추입','중단
 // 이번 예상 각질. 저장된 값(내 예상 각질 → AI 각질)을 우선하고, 둘 다 없으면
 // 이번 출전마끼리 비교한 상대 투영값(fsProject)을 쓴다. 촬영 전날에는 AI 판단 JSON이
 // 아직 없어 빈칸이 되기 때문이다. 투영값은 점선으로 구분해 확정처럼 말하지 않게 한다.
-function bcPlanStyle(run, proj) {
-  const saved = bcStyleShort(run.planStyle || run.aiPlanStyle || '');
+function bcPlanStyle(run, proj, analysisStyle='') {
+  const saved = bcStyleShort(run.planStyle || run.aiPlanStyle || analysisStyle);
   if (saved) return { style: saved, styleAuto: false, styleWhy: '' };
   const v = proj && proj.get(run.horseId);
   if (!v) return { style: '', styleAuto: false, styleWhy: '' };
@@ -11654,9 +11670,10 @@ function bcDateLabel(d){const t=new Date(d+'T00:00:00');if(isNaN(t))return d||''
 function bcShort(d){return String(d||'').slice(5).replace('-','.');}
 function bcAgeLabel(h,date){if(!h)return '';const o={'국산':'한','외산':'외','국산(포)':'포','한라마':'한','제주마':'제'}[h.origin]||'';const s={'수컷':'수','암컷':'암','거세마':'거'}[h.sex]||'';return o+(horseAgeAt(h,date)||'')+s;}
 function bcRaced(r){return r.raceStatus!=='출전취소'&&r.raceStatus!=='제외';}
-function bcPredictionLabel(p){const outs=(p.runners||[]).filter(r=>bcOut(p,r)).length;return (p.date||'날짜 미정')+' '+(p.track||'')+' '+(p.raceNo?p.raceNo+'경주':'경주번호 미정')+' · '+(p.distance||'-')+'m · '+((p.runners||[]).length-outs)+'두'+(outs?' (취소·제외 '+outs+')':'')+(p.draft?' (작성중)':p.settled?' (복기완료)':'');}
+function bcPredictionLabel(p){const outs=(p.runners||[]).filter(r=>bcOut(p,r)).length;return (p.date||'날짜 미정')+' '+(p.track||'')+' '+(p.raceNo?p.raceNo+'경주':'경주번호 미정')+' · '+(p.distance||'-')+'m'+weightSuffix(p)+' · '+((p.runners||[]).length-outs)+'두'+(outs?' (취소·제외 '+outs+')':'')+(p.draft?' (작성중)':p.settled?' (복기완료)':'');}
 function bcRows(p){
   const fam=bcFamily(p.track),dist=Number(p.distance)||0;
+  const aiStyles=new Map((labDefaultAnalysis(p)?.마필판단||[]).map(h=>[String(h.마필키),h.예상각질]));
   // 이번 예상 각질은 출전마 전체를 한 번에 비교해야 나온다. 행별로 따로 계산할 수 없다.
   // 취소·제외마는 자리싸움에 끼지 않으므로 줄 세우기에서 뺀다.
   const pool=records.filter(r=>r.date&&(!p.date||r.date<p.date));
@@ -11680,7 +11697,7 @@ function bcRows(p){
     }));
     return {gate:bcNum(run.gate),name:h?h.name:'(삭제된 마필)',age:bcAgeLabel(h,p.date),rating:run.rating,ratingD:bcDelta(run.rating,last?.rating),
       weight:run.weight,weightD:bcDelta(run.weight,last?.weight),weeks,jockey:bcJockeyName(run.jockey),claim:(String(run.jockey||'').match(/\(\s*-?\d+\s*\)/)||[''])[0].replace(/\s/g,''),trainer,
-      recent,...bcPlanStyle(run,proj),s1f:best('s1f'),l3f:best('l3f'),time:best('time')};
+      recent,...bcPlanStyle(run,proj,aiStyles.get(String(run.horseId))),s1f:best('s1f'),l3f:best('l3f'),time:best('time')};
   }).sort((a,b)=>(a.gate??99)-(b.gate??99));
   // 초반·후반 기록 상위 3두(동률 포함). 비교할 말이 2두 미만이면 표시하지 않는다.
   const top=key=>{const v=rows.map(r=>r[key]).filter(v=>v!==null).sort((a,b)=>a-b);const cut=v.length>=4?v[2]:Infinity;return r=>r[key]!==null&&v.length>=2&&r[key]<=cut;};
@@ -11702,14 +11719,13 @@ function bcRender(p){
         '<span class="line"><span class="p '+(pos===1?'win':pos>0&&pos<=3?'place':'')+'">'+(pos?pos+'착':'-')+'</span>'+
         (x.style?'<span class="rs'+(x.auto?' est':'')+'" style="background:'+(BC_STYLE[x.style]||'#6d6d6d')+'">'+escapeHtml(x.style)+'</span>':'<span class="rs none">미기입</span>')+'</span></td>';}).join('');
     const rt=bcNum(r.rating)!==null?'<span class="sub v">'+escapeHtml(r.rating)+(r.ratingD!==null?' <span class="'+(r.ratingD>0?'up':'dn')+'">'+(r.ratingD>0?'+':'')+bcFmt(r.ratingD)+'</span>':'')+'</span>':'';
-    // REPORT-199: 조교사·기수 칸을 마명 바로 오른쪽으로 옮김.
-    return '<tr>'+gateCell(r.gate)+'<td class="name">'+escapeHtml(r.name)+'</td>'+'<td class="jt"><span class="t">'+escapeHtml(r.trainer||'-')+'</span><span class="j">'+escapeHtml(r.jockey||'-')+'<span class="claim">'+escapeHtml(r.claim)+'</span></span></td>'+'<td class="rt">'+escapeHtml(r.age||'-')+rt+'</td>'+
+    const styleCell='<td class="st">'+(r.style?'<span class="'+(r.styleAuto?'est':'')+'" title="'+escapeHtml(r.styleWhy||'')+'" style="background:'+(BC_STYLE[r.style]||'#6d6d6d')+'">'+escapeHtml(r.style)+'</span>':'')+'</td>';
+    return '<tr>'+gateCell(r.gate)+'<td class="name">'+escapeHtml(r.name)+'</td>'+'<td class="jt"><span class="t">'+escapeHtml(r.trainer||'-')+'</span><span class="j">'+escapeHtml(r.jockey||'-')+'<span class="claim">'+escapeHtml(r.claim)+'</span></span></td>'+styleCell+'<td class="rt">'+escapeHtml(r.age||'-')+rt+'</td>'+
       '<td>'+escapeHtml(r.weight||'-')+d(r.weightD)+'</td><td class="'+(r.weeks!==null&&r.weeks>=12?'long':'')+'">'+(r.weeks===null?'-':r.weeks+'주')+'</td>'+rc+
-      '<td class="'+(r.s1f===null?'none':r.hotS?'hot':'')+'">'+(r.s1f===null?'':r.s1f.toFixed(1))+'</td><td class="'+(r.l3f===null?'none':r.hotL?'hot':'')+'">'+(r.l3f===null?'':r.l3f.toFixed(1))+'</td><td class="'+(r.time===null?'none':'')+'">'+(r.time===null?'':formatTimeDisplay(r.time))+'</td>'+
-      '<td class="st">'+(r.style?'<span class="'+(r.styleAuto?'est':'')+'" title="'+escapeHtml(r.styleWhy||'')+'" style="background:'+(BC_STYLE[r.style]||'#6d6d6d')+'">'+escapeHtml(r.style)+'</span>':'')+'</td></tr>';
+      '<td class="'+(r.s1f===null?'none':r.hotS?'hot':'')+'">'+(r.s1f===null?'':r.s1f.toFixed(1))+'</td><td class="'+(r.l3f===null?'none':r.hotL?'hot':'')+'">'+(r.l3f===null?'':r.l3f.toFixed(1))+'</td><td class="'+(r.time===null?'none':'')+'">'+(r.time===null?'':formatTimeDisplay(r.time))+'</td></tr>';
   }).join('');
   const outN=rows.filter(r=>r.out).length;
-  const cond=[p.grade,dist?dist+'m':'',(rows.length-outN)+'두'+(outN?' (취소·제외 '+outN+')':''),p.surface&&p.surface!=='미파악'?p.surface:''].filter(Boolean).join(' · ');
+  const cond=[p.grade,p.weightCondition,dist?dist+'m':'',(rows.length-outN)+'두'+(outN?' (취소·제외 '+outN+')':''),p.surface&&p.surface!=='미파악'?p.surface:''].filter(Boolean).join(' · ');
   const stage=document.getElementById('bc-stage');
   const theme=HB_VENUES[hbVenue(p.track)]||HB_VENUES.서울;
   stage.style.setProperty('--bc-accent',theme[0]);stage.style.setProperty('--bc-tint',theme[1]);
@@ -11717,7 +11733,7 @@ function bcRender(p){
   [['--f-name',40],['--f-td',33],['--f-p',40],['--f-sub',25],['--f-dt',30],['--f-st',29],['--f-jk',42],['--f-no',34]].forEach(([key,v])=>stage.style.setProperty(key,Math.round(v*k)+'px'));
   stage.innerHTML='<div class="bc-content"><div class="bc-title"><span class="race">'+escapeHtml(bcDateLabel(p.date))+' '+escapeHtml(p.track||'')+' 제'+escapeHtml(p.raceNo||'?')+'경주</span><span class="cond">'+escapeHtml(cond)+'</span>'+
     '<span class="legend"><b style="color:#ffb3ab">빨강</b> 1착·상위3두 &nbsp;·&nbsp; <b style="color:#b9d2ff">파랑</b> 2~3착 &nbsp;·&nbsp; 점선 뱃지 = 프로그램이 채운 값 (최근 3경주는 구간 기록 추정, 예상 각질은 출전마 상대 비교 투영)</span></div>'+
-    '<table><tr><th rowspan="2">NO</th><th rowspan="2">마명</th><th rowspan="2">조교사<br>기수</th><th rowspan="2">연령<br>레이팅</th><th rowspan="2">부중</th><th rowspan="2">출전<br>주기</th><th colspan="3">최근 3경주 — 날짜·거리 / 착순 / 전개</th><th colspan="3" class="ex">'+(dist||'')+'m 최고 기록</th><th rowspan="2">이번<br>예상 각질</th></tr>'+
+    '<table><tr><th rowspan="2">NO</th><th rowspan="2">마명</th><th rowspan="2">조교사<br>기수</th><th rowspan="2">이번<br>예상 각질</th><th rowspan="2">연령<br>레이팅</th><th rowspan="2">부중</th><th rowspan="2">출전<br>주기</th><th colspan="3">최근 3경주 — 날짜·거리 / 착순 / 전개</th><th colspan="3" class="ex">'+(dist||'')+'m 최고 기록</th></tr>'+
     '<tr><th>최근</th><th>2전</th><th>3전</th><th class="ex">초반<br>S1F</th><th class="ex">후반<br>3F</th><th class="ex">주파</th></tr>'+(body||'<tr><td colspan="13">출전마가 없습니다.</td></tr>')+'</table></div>';
   bcFit();
 }
@@ -11746,12 +11762,46 @@ function stepBroadcast(dir){const p=predictions.find(x=>x.id===bcCurrentId);if(!
 function toggleBroadcastFullscreen(){const box=document.getElementById('broadcast-view');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(box.requestFullscreen)box.requestFullscreen().catch(()=>{});}
 function bcShowBar(){const bar=document.getElementById('bc-bar');if(!bar)return;bar.style.opacity='1';clearTimeout(bcHideTimer);bcHideTimer=setTimeout(()=>{bar.style.opacity='0';},2500);}
 function openBroadcastFromSelect(prefix){const v=document.getElementById(prefix+'-bc-select')?.value;if(v)openBroadcast(v);}
+function bcRenderEditor(prefix){
+  const details=document.getElementById(prefix+'-bc-editor');
+  if(!details?.open)return;
+  const box=details.querySelector('.bc-runners');
+  const p=predictions.find(x=>x.id===document.getElementById(prefix+'-bc-select').value && !x.settled);
+  box.replaceChildren();
+  for(const run of [...(p?.runners||[])].filter(r=>!bcOut(p,r)).sort((a,b)=>Number(a.gate)-Number(b.gate))){
+    const label=document.createElement('label'), select=document.createElement('select');
+    label.textContent=run.gate+'번 '+horseName(run.horseId);
+    for(const style of FR_STYLES)select.add(new Option(style||'기본값 사용',style));
+    select.value=run.planStyle||'';
+    label.append(select);box.append(label);
+    select.onchange=async()=>{
+      const style=select.value, old=run.planStyle||'';
+      const status=details.querySelector('[role="status"]');
+      select.disabled=true;status.textContent='저장 중…';
+      try{
+        await labOperation('예상 각질 수정',async()=>{
+          const current=predictions.find(x=>x.id===p.id);
+          const runner=current?.runners.find(r=>r.horseId===run.horseId);
+          if(!runner || current.settled || bcOut(current,runner) || (runner.planStyle||'')!==old)
+            throw new Error('편성이 변경되었습니다. 마번과 각질을 다시 확인해주세요.');
+          const next=labClean(current);
+          next.runners.find(r=>r.horseId===run.horseId).planStyle=style;
+          await lab147Persist(current,next);
+          Object.assign(current,next);
+        });
+        status.textContent=p.track+' '+p.raceNo+'경주 '+run.gate+'번 · '+(style||'기본값')+' 저장 완료';
+      }catch(e){status.textContent='예상 각질 저장 실패 · '+e.message;}
+      finally{refreshBroadcastSelects();}
+    };
+  }
+  if(!box.children.length)box.textContent='수정할 출전마가 없습니다.';
+}
 function refreshBroadcastSelects(){
   // 복기가 끝난 경주는 촬영할 일이 없으니 목록에서 뺀다.
   const list=predictions.filter(p=>!p.settled).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(Number(a.raceNo)||99)-(Number(b.raceNo)||99));
   ['predict','review'].forEach(prefix=>{const sel=document.getElementById(prefix+'-bc-select');if(!sel)return;const cur=sel.value;
     sel.innerHTML=list.length?list.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(bcPredictionLabel(p))+'</option>').join(''):'<option value="">촬영할 경주 예측이 없습니다 (복기 완료 경주 제외)</option>';
-    if(list.some(p=>p.id===cur))sel.value=cur;});
+    if(list.some(p=>p.id===cur))sel.value=cur;bcRenderEditor(prefix);});
   if(bcCurrentId){const p=predictions.find(x=>x.id===bcCurrentId);if(p)bcRender(p);}
 }
 function mountBroadcast(){
@@ -11805,7 +11855,13 @@ function mountBroadcast(){
 .vc-table td.vc-red{color:var(--red)}
 .vc-table td.vc-dim{color:var(--text-dim)}
 .vc-table td.vc-why{white-space:normal;text-align:left;font-size:12px;color:var(--text-dim);max-width:340px}`;document.head.append(css);
-  const card=prefix=>{const c=document.createElement('div');c.className='card bc-card';c.innerHTML='<h2>촬영 화면</h2><p class="list-sub">저장한 경주 예측을 방송용 표 한 장으로 띄웁니다. 띄운 뒤 ←/→ 키로 같은 날 다른 경주, F로 전체화면, Esc로 닫기.</p><select id="'+prefix+'-bc-select"></select><button class="action" onclick="openBroadcastFromSelect(\''+prefix+'\')">촬영 화면 띄우기</button>';return c;};
+  const card=prefix=>{const c=document.createElement('div');c.className='card bc-card';c.innerHTML='<h2>촬영 화면</h2><p class="list-sub">저장한 경주 예측을 방송용 표 한 장으로 띄웁니다. 띄운 뒤 ←/→ 키로 같은 날 다른 경주, F로 전체화면, Esc로 닫기.</p><select id="'+prefix+'-bc-select"></select><button class="action" onclick="openBroadcastFromSelect(\''+prefix+'\')">촬영 화면 띄우기</button>';
+    const details=document.createElement('details');details.id=prefix+'-bc-editor';
+    details.innerHTML='<summary>예상 각질 수정</summary><div class="grid2 bc-runners"></div><p class="list-sub" role="status"></p>';
+    c.append(details);
+    details.ontoggle=()=>bcRenderEditor(prefix);
+    c.querySelector('select').onchange=()=>{details.querySelector('[role="status"]').textContent='';bcRenderEditor(prefix);};
+    return c;};
   const pt=document.getElementById('tab-predict'),rv=document.getElementById('tab-review');
   pt.insertBefore(card('predict'),pt.firstElementChild);rv.insertBefore(card('review'),rv.firstElementChild);
   pt.appendChild(vcCard());
@@ -12298,6 +12354,12 @@ async function parseEntrySheet(buffer) {
 }
 // PDF 라이브러리마다 글자를 낱말 단위로 주기도 하고 줄 단위로 묶어 주기도 한다.
 // 열 위치(x)에 기대지 않고 줄 글자 자체를 읽어 해석한다.
+function esWeightCondition(head) {
+  // A horse's prior starts can carry a different condition on the same page.
+  const heading=head.split(/\d{6}\s*\d{1,2}\s*R|[①-⑳]|\(\s*부\s*\)/i)[0].normalize('NFKC');
+  const m=heading.match(/핸\s*디\s*캡|별\s*정\s*(?:중\s*량\s*)?[(\[]?\s*([ABC])(?![A-Za-z])/i);
+  return m ? (m[1] ? '별정'+m[1].toUpperCase() : '핸디캡') : '';
+}
 function esRaceInfo(allText) {
   const race = {};
   // 제주 편성표는 날짜 괄호가 전각(〔2026.10.02〕)이다.
@@ -12310,6 +12372,7 @@ function esRaceInfo(allText) {
   // REPORT-166: 경주 머리글의 레이팅 조건(R범위). 마필별 레이팅(R35)은 이하·이상·범위 표기가 없어 걸리지 않는다.
   // 첫 마필 줄(생년월일 괄호) 앞의 머리글만 본다. 지난 경주 칸의 R범위를 잘못 읽지 않게 한다.
   const headCut = allText.search(/\(\s*\d{6}\s*\)|\(\s*\d{2}\.\d{2}\.\d{2}\s*\)/), head = headCut > 0 ? allText.slice(0, headCut) : allText.slice(0, 400);
+  race.weightCondition = esWeightCondition(head);
   const mr = head.match(/R\s*(\d{1,3})\s*[~∼\-]\s*(\d{1,3})|R\s*(\d{1,3})\s*(이하|이상)/);
   race.ratingCond = mr ? (mr[1] ? 'R' + mr[1] + '~' + mr[2] : 'R' + mr[3] + mr[4]) : '';
   const mdist = allText.match(/(\d{3,4})m/);
@@ -12641,7 +12704,7 @@ async function handleEntrySheetFile(ev) {
     const parsed = await parseEntrySheet(buf);
     entrySheet = parsed;
     const r = parsed.race;
-    box.innerHTML = '<div class="list-sub">' + escapeHtml([r.date, r.track, r.raceNo ? r.raceNo + '경주' : '', r.distance ? r.distance + 'm' : '', r.grade].filter(Boolean).join(' · ')) + '</div>' +
+    box.innerHTML = '<div class="list-sub">' + escapeHtml([r.date, r.track, r.raceNo ? r.raceNo + '경주' : '', r.distance ? r.distance + 'm' : '', r.grade, r.weightCondition].filter(Boolean).join(' · ')) + '</div>' +
       parsed.horses.map(h => {
         const known = horses.find(x => esNorm(x.name) === esNorm(h.name));
         return '<div class="list-row"><div class="list-main"><div class="list-name">' + escapeHtml(h.gate) + '번 ' + escapeHtml(h.name) +
@@ -12672,6 +12735,7 @@ async function applyEntrySheet() {
   const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
   if (race.track && [...document.getElementById('p-track').options].some(o => o.value === race.track)) setVal('p-track', race.track);
   setVal('p-raceno', race.raceNo); setVal('p-distance', race.distance); setVal('p-grade', race.grade); setVal('p-ratingcond', race.ratingCond || '');
+  document.getElementById('p-weightcondition').value=race.weightCondition||savedDebutRace?.weightCondition||'';
   setVal('ev-cutoff', race.date); setVal('tp-date', race.date);
   try { loadDayNote(); } catch (e) { console.error(e); }
   let added = 0, trainersAdded = false;
@@ -12978,7 +13042,7 @@ function jdDayData(date,track,raceNo) {
   if(!date||!track||!limit)return {날짜:date,경마장:track,대상경주:limit,경주번호:[],기수:[],확인필요:warnings,제외:excluded};
   records.filter(r=>r.date===date&&r.track===track&&jdRank(r.raceNo)&&Number(r.raceNo)<limit).forEach(r=>{
     const key=Number(r.raceNo)+'|'+(r.horseId||(jdRank(r.gate)?'gate:'+r.gate:'record:'+r.id));
-    const row={자료ID:r.id?'R:'+r.id:'',경주번호:Number(r.raceNo),마필ID:r.horseId||'',마명:horseName(r.horseId),기수:jkBase(r.jockey),착순:jdRank(r.position),상태:r.raceStatus||'정상완주',마감인기:jdRank(r.popularity),출전수:jdRank(r.fieldSize),거리:r.distance||'',등급:r.grade||'',주로:r.surface||''};
+    const row={자료ID:r.id?'R:'+r.id:'',경주번호:Number(r.raceNo),마필ID:r.horseId||'',마명:horseName(r.horseId),기수:jkBase(r.jockey),착순:jdRank(r.position),상태:r.raceStatus||'정상완주',마감인기:jdRank(r.popularity),출전수:jdRank(r.fieldSize),거리:r.distance||'',등급:r.grade||'',부담중량조건:r.weightCondition||'',주로:r.surface||''};
     const signature=JSON.stringify({...row,자료ID:''});
     if(!byHorse.has(key))byHorse.set(key,{row,signature,conflict:false});
     else if(byHorse.get(key).signature!==signature)byHorse.get(key).conflict=true;
@@ -13582,7 +13646,7 @@ function prBaseSource(p,stage) {
 }
 function prBuildBaseSource(p,stage) {
   const rr=prRecords(p), pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined&&o[k]!==null&&o[k]!=='').map(k=>[k,o[k]]));
-  const objective='date track raceNo distance grade surface surfaceMoisture weather fieldSize horseId gate position raceStatus time margin weight bodyWt bodyDiff rating jockey s1f s1fTime c1 c1Time c2 c2Time c3 c3Time g3f g3fTime c4 c4Time g1f g1fTime g8f g8fTime g6f g6fTime g4f g4fTime g2f g2fTime l3f l2f l1f odds placeOdds popularity gearNote trainingCount trainingCanter trainingGallopCount trainingSwimCount trainingRiders diseaseNotes'.split(' ');
+  const objective='date track raceNo distance grade weightCondition surface surfaceMoisture weather fieldSize horseId gate position raceStatus time margin weight bodyWt bodyDiff rating jockey s1f s1fTime c1 c1Time c2 c2Time c3 c3Time g3f g3fTime c4 c4Time g1f g1fTime g8f g8fTime g6f g6fTime g4f g4fTime g2f g2fTime l3f l2f l1f odds placeOdds popularity gearNote trainingCount trainingCanter trainingGallopCount trainingSwimCount trainingRiders diseaseNotes'.split(' ');
   const observation='styleActual stretchStyle laneS1F lane1C lane2C lane3C laneG8F laneG6F laneG4F laneG3F laneG2F lane4C laneG1F obsStart obsReaction obsTemper obsPushPoint obsPushIntensity obsAdverse obsAdverseImpact obsFavor obsFavorImpact obsNext obsNote note'.split(' ');
   // 승부 정보는 예상가 현장 정보다. 객관 기록·관찰과 따로 싣고, 복기에서 조건 판정과 결과를 대조한다.
   const betOf=r=>{const run=(p.runners||[]).find(x=>x.horseId===r.horseId)||{};
@@ -13595,7 +13659,7 @@ function prBuildBaseSource(p,stage) {
   const forecast={자료ID:'예상',브리핑:p.analysisSnapshot?.brief||'',AI원문:p.aiAnalysis||'',전제:p.scenario||'',판단근거:p.note||'',AI지목:p.aiPicks||[],사용자지목:p.myPicks||[],마필:(p.runners||[]).map(run=>({horseId:run.horseId,마명:horseName(run.horseId),취소:!!run.cancelled,AI판단:run.aiJudgments||{},최종AI각질:run.aiPlanStyle||''}))};
   const betRace=raceBetOf(p,rr)?{경주승부:true,메모:p.betInfoNote||p.raceBetNote||''}:null;
   const betNames=result.filter(x=>x.승부정보?.승부체크).map(x=>x.마명);
-  return {적용교훈:prAppliedLessons(p),경주키:p.id,날짜:p.date,경마장:p.track,경주번호:p.raceNo,거리:p.distance,단계:stage,예상:forecast,결과:result,실제전개관찰:p.actualScenario||'',사용자복기:p.lesson||'',심판리포트:reports,...(betRace||betNames.length?{승부표시:{...(betRace||{}),개별승부마:betNames}}:{})};
+  return {적용교훈:prAppliedLessons(p),경주키:p.id,날짜:p.date,경마장:p.track,경주번호:p.raceNo,거리:p.distance,부담중량조건:p.weightCondition||null,단계:stage,예상:forecast,결과:result,실제전개관찰:p.actualScenario||'',사용자복기:p.lesson||'',심판리포트:reports,...(betRace||betNames.length?{승부표시:{...(betRace||{}),개별승부마:betNames}}:{})};
 }
 function prSignature(p,stage) { return prHash(prSource(p,stage)); }
 function prLatest(p,stage) { return (p.postReviews||[]).filter(x=>!stage||x.stage===stage).slice().sort((a,b)=>String(b.savedAt).localeCompare(String(a.savedAt))||(b.revision||0)-(a.revision||0))[0]||null; }
@@ -13872,7 +13936,7 @@ function prReviewTag(p) {
   if(prSoftChanged(p,e))return ' · '+e.stage+' 있음(이후 관찰 추가)';
   return ' · '+e.stage+' 있음';
 }
-function prRefreshChoices(includeId='') { const el=document.getElementById('pr-race');if(!el)return;const value=el.value;el.innerHTML='<option value="">결과를 저장한 경주 선택</option>'+predictions.filter(p=>p.settled&&prRecords(p).length&&(!prFinalComplete(p)||p.id===includeId)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(Number(b.raceNo)||0)-(Number(a.raceNo)||0)).map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.date+' '+p.track+' '+p.raceNo+'R'+prReviewTag(p))+'</option>').join('');el.value=value; }
+function prRefreshChoices(includeId='') { const el=document.getElementById('pr-race');if(!el)return;const value=el.value;el.innerHTML='<option value="">결과를 저장한 경주 선택</option>'+predictions.filter(p=>p.settled&&prRecords(p).length&&(!prFinalComplete(p)||p.id===includeId)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(Number(b.raceNo)||0)-(Number(a.raceNo)||0)).map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.date+' '+p.track+' '+p.raceNo+'R'+weightSuffix(p)+prReviewTag(p))+'</option>').join('');el.value=value; }
 // REPORT-90: 앱 내 탭 이동은 복기 세션과 DOM 입력을 보존한다.
 function prOpen(id) {
   if(prSaving){alert('복기 저장이 진행 중입니다. 완료 후 경주를 바꿔주세요.');return;}
@@ -14327,6 +14391,7 @@ function labInput(p){
   const ids=new Set((p.runners||[]).map(r=>r.horseId));
   const fields=['date','track','raceNo','distance','grade','surface','weather','rainRecency','fieldSize','favStyle','favLane','favStyleStr','favLaneStr','runners','actualScenario','lesson'];
   const q={};for(const k of fields)q[k]=p[k]??null;
+  if(p.weightCondition)q.weightCondition=p.weightCondition;
   if(p.raceOptionsVersion===1)q.raceOptions={isFeature:!!p.isFeature,featureName:p.featureName||'',raceBetPlaced:!!p.raceBetPlaced};
   q.runners=(p.runners||[]).map(r=>{const v={...r};for(const k of ['aiJudgments','aiPlanStyle','planStyle','styleDifferenceReason','popOpen','forecastOdds','betConf'])delete v[k];return v;});
   q.horses=horses.filter(h=>ids.has(h.id));
@@ -14340,7 +14405,7 @@ function labInput(p){
 function labRaceDigest(p){
   const own=records.filter(r=>r.date===p.date&&r.track===p.track&&String(r.raceNo)===String(p.raceNo)).map(labRawRecord).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   const runners=(p.runners||[]).map(r=>{const v={...r};for(const k of ['aiJudgments','aiPlanStyle','planStyle','styleDifferenceReason','popOpen','forecastOdds','betConf'])delete v[k];return v;});
-  return labDigest(evStable({own,runners,user:(p.aiContract?.checks||[]).filter(c=>c.사용자수정).map(c=>[c.분석ID,c.마필키,c.항목ID,c.사용자수정])}));
+  return labDigest(evStable({own,runners,...(p.weightCondition?{weightCondition:p.weightCondition}:{}),user:(p.aiContract?.checks||[]).filter(c=>c.사용자수정).map(c=>[c.분석ID,c.마필키,c.항목ID,c.사용자수정])}));
 }
 const labBriefMemo=new Map();
 function labState(p){const state=p?.aiContract||predictionFromServer(p||{}).aiContract;if(state&&['analyses','reviews','checks','edits'].every(k=>Array.isArray(state[k])))return state;return state?{version:1,fingerprint:null,analyses:[],reviews:[],checks:[],edits:[],...state}:{version:1,fingerprint:null,analyses:[],reviews:[],checks:[],edits:[]};}
@@ -14675,7 +14740,7 @@ function labAllPassCandidates(){return labPendingRaces();}
 function labRefreshChoices(){
   const el=document.getElementById('lab-race');if(!el)return;const value=el.value;
   const targets=[...new Map([...labPendingRaces(),...predictions.filter(p=>lab147Pending(labState(p)).length)].map(p=>[p.id,p])).values()];
-  el.innerHTML='<option value="">대상 경주 선택</option>'+targets.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.raceNo)-Number(a.raceNo)).map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.date+' '+p.track+' '+p.raceNo+'R'+(p.aiContract?.analyses?.length?' · 분석 '+p.aiContract.analyses.length+'건':'')+(lab147Pending(labState(p)).length?' · 확인 필요 '+lab147Pending(labState(p)).length+'개':''))+'</option>').join('');
+  el.innerHTML='<option value="">대상 경주 선택</option>'+targets.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.raceNo)-Number(a.raceNo)).map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.date+' '+p.track+' '+p.raceNo+'R'+weightSuffix(p)+(p.aiContract?.analyses?.length?' · 분석 '+p.aiContract.analyses.length+'건':'')+(lab147Pending(labState(p)).length?' · 확인 필요 '+lab147Pending(labState(p)).length+'개':''))+'</option>').join('');
   el.value=targets.some(p=>p.id===value)?value:'';
   const bulk=document.getElementById('lab-pass-old'),count=labAllPassCandidates().length;
   if(bulk){bulk.disabled=!count;bulk.textContent='전 경주 패스 ('+count+'개)';}
@@ -14853,7 +14918,7 @@ function lab142HorseHistory(horseId,cutoff){
 }
 function lab142Context(g){
   const sources=[...g.records,...g.predictions],parts=[];
-  for(const [key,label] of [['distance','거리'],['grade','등급'],['surface','주로']]){
+  for(const [key,label] of [['distance','거리'],['grade','등급'],['weightCondition','부담중량 조건'],['surface','주로']]){
     const values=[...new Set(sources.map(r=>r[key]).filter(v=>v!==undefined&&v!==null&&v!==''))];
     if(values.length)parts.push(label+' '+values.join(' / '));
   }
@@ -15509,7 +15574,7 @@ async function labExportPrompt(p,kind,a){
     if(memo&&!briefText.includes(memo))late.push('당일 메모(원문): '+memo);
   }
   const memoNote=late.length?'\n\n■ 브리핑 이후 입력된 당일 주로 관찰 (아래가 최신)\n'+late.join('\n'):'';
-  const source=kind==='분석저장'?lab142WithHistory(labBaseBrief(p.analysisSnapshot.brief),p)+memoNote+vr160BriefNote(p):lab159Json({경주:p.date+' '+p.track+' '+p.raceNo+'R',당일주로관찰:vr156DayObs(p.date,p.track,p.raceNo)||'미입력',저장분석:labStageFree(a),당시승부정보:lab159Bets(lab142BetSource(p)),심판리포트원문:[...new Set(labRaceRows(p).map(r=>r.evidenceV1?.raw).filter(Boolean))],실제기록:labRaceRows(p).map(r=>({자료ID:String(r.id),마명:horseName(r.horseId),...(vr165RecMove(r,records)?{등급이동:vr165RecMove(r,records)}:{}),기록:lab159Strip(lab155BriefRecord(r),['id','trainerAtRaceSource','trainerAtRaceReason','trainerAtRaceDate','trainerReviewRequired','countsInStats','ratingNoneSource'])})),각질대조:(a.마필판단||[]).map(h=>({마필키:h.마필키,마번:h.마번,마명:h.마명,...lab150StyleText(p,h)})),확인판정:labCheckExport(p,a).map(c=>lab159Strip(c,['방향','확인방법','내용','판정기준'])),...(p.pickMode==='final'?{최종마번:vr163UserPicks(p)}:{사용자지목:vr163UserPicks(p),지목차이:vr163PickDiff(p,a)}),입상대조:finalFourComparison(p,labRaceRows(p)),경주메모:p.actualScenario||'',사용자복기:p.lesson||''});
+  const source=kind==='분석저장'?lab142WithHistory(labBaseBrief(p.analysisSnapshot.brief),p)+memoNote+vr160BriefNote(p):lab159Json({경주:p.date+' '+p.track+' '+p.raceNo+'R',부담중량조건:p.weightCondition||undefined,당일주로관찰:vr156DayObs(p.date,p.track,p.raceNo)||'미입력',저장분석:labStageFree(a),당시승부정보:lab159Bets(lab142BetSource(p)),심판리포트원문:[...new Set(labRaceRows(p).map(r=>r.evidenceV1?.raw).filter(Boolean))],실제기록:labRaceRows(p).map(r=>({자료ID:String(r.id),마명:horseName(r.horseId),...(vr165RecMove(r,records)?{등급이동:vr165RecMove(r,records)}:{}),기록:lab159Strip(lab155BriefRecord(r),['id','trainerAtRaceSource','trainerAtRaceReason','trainerAtRaceDate','trainerReviewRequired','countsInStats','ratingNoneSource'])})),각질대조:(a.마필판단||[]).map(h=>({마필키:h.마필키,마번:h.마번,마명:h.마명,...lab150StyleText(p,h)})),확인판정:labCheckExport(p,a).map(c=>lab159Strip(c,['방향','확인방법','내용','판정기준'])),...(p.pickMode==='final'?{최종마번:vr163UserPicks(p)}:{사용자지목:vr163UserPicks(p),지목차이:vr163PickDiff(p,a)}),입상대조:finalFourComparison(p,labRaceRows(p)),경주메모:p.actualScenario||'',사용자복기:p.lesson||''});
   if(editingDraftId===p.id)editingPredictionBase=evStable(p);
   const tail=kind==='분석저장'?'\n\n■ 저장용 JSON 틀 — 사용자가 JSON을 요청할 때만 사용 (첫 답변에는 출력하지 않음)\n'+analysisJsonNote+'\n'+lab159Json(template)+'\n확인사항 객체: '+JSON.stringify({항목ID:'C01',방향:'긍정',확인방법:'기록',내용:'한 사건',판정기준:'지점·비교대상을 명시'})
     :'\n\n■ 저장용 JSON 틀 — 사용자가 JSON을 요청할 때만 사용 (첫 답변에는 출력하지 않음)\n'+reviewJsonNote+'\n'+lab159Json(template)+'\n판정: 발생/미발생/확인 불가/미확인. 발생·미발생·확인 불가에는 근거 필요. 근거 객체: {출처,자료ID,내용}.';
