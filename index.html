@@ -553,11 +553,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 <body>
 <div id="fb-setup-overlay" style="position:fixed;inset:0;background:var(--bg);z-index:9999;display:none;overflow-y:auto;padding:20px">
   <div class="card" style="max-width:460px;margin:30px auto">
+    <p class="list-sub" data-build-note></p>
     <h2>Firebase 연결 설정</h2>
     <div style="font-size:14px;color:var(--text-dim);margin-bottom:12px;line-height:1.5">
-      이 기기에서 한 번만 설정하면 됩니다. <b>console.firebase.google.com</b>에서 프로젝트를 만들고
-      "Firestore Database"를 만든 뒤(테스트 모드로 시작), 프로젝트 설정 → "웹 앱 추가"에서 나오는
-      설정값 6개를 아래에 붙여넣으세요.
+      Firebase 콘솔의 프로젝트 설정 → 내 앱에서 기존 웹 앱의 설정값을 입력하세요. 다음 화면에서 Google 계정을 선택하면 이 기기에 연결됩니다.
     </div>
     <label>apiKey</label>
     <input id="fb-apiKey" placeholder="AIza...">
@@ -571,8 +570,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
     <input id="fb-messagingSenderId" placeholder="숫자">
     <label>appId</label>
     <input id="fb-appId" placeholder="1:...:web:...">
-    <div id="fb-setup-err" class="err"></div>
-    <button class="action" onclick="saveFirebaseConfig()">연결하고 시작</button>
+    <div id="fb-setup-err" class="err" role="status"></div>
+    <button id="fb-continue" class="action" onclick="saveFirebaseConfig()">계속하기</button>
     <div style="font-size:13px;color:var(--text-dim);margin-top:10px">
       Firestore 규칙(Rules)에서 read/write를 허용해두셔야 저장이 됩니다. 아래 Google 로그인을 쓰는
       경우 규칙은 <code>request.auth.uid == '내 UID'</code> 형태로 두세요.
@@ -583,16 +582,19 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 <!-- REPORT-116: Google 로그인. Firestore 규칙을 내 계정으로 제한하기 위한 것이다. -->
 <div id="auth-overlay" style="position:fixed;inset:0;background:var(--bg);z-index:9998;display:none;overflow-y:auto;padding:20px">
   <div class="card" style="max-width:460px;margin:60px auto">
+    <p class="list-sub" data-build-note></p>
     <h2>로그인</h2>
     <p class="list-sub" style="line-height:1.6">이 앱의 자료는 내 Google 계정으로만 열 수 있습니다. 아래 버튼을 눌러 로그인하세요. 한 번 로그인하면 이 기기에서는 계속 유지됩니다.</p>
-    <button class="action" onclick="signInGoogle()">Google 계정으로 로그인</button>
-    <div id="auth-err" class="err" style="white-space:pre-wrap"></div>
+    <button id="auth-google" class="action" onclick="signInGoogle()">Google 계정으로 로그인</button>
+    <div id="auth-err" class="err" role="status" style="white-space:pre-wrap"></div>
+    <button id="auth-redirect" class="ghost" style="display:none" onclick="signInGoogle(true)">전체 화면으로 로그인</button>
+    <button id="auth-edit-config" class="ghost" onclick="openFirebaseSetup()">연결 설정 수정</button>
     <details class="rd-note" style="margin-top:14px">
       <summary>로그인이 안 될 때</summary>
       <div style="font-size:13px;line-height:1.7;color:var(--text-dim)">
         · <b>승인되지 않은 도메인</b> — Firebase 콘솔 → Authentication → 설정 → 승인된 도메인에 지금 주소창의 도메인을 추가하세요.<br>
         · <b>로그인 수단이 꺼져 있음</b> — Authentication → Sign-in method에서 Google을 사용 설정하세요.<br>
-        · <b>팝업이 막힘</b> — 자동으로 전체 화면 방식으로 다시 시도합니다. 그래도 안 되면 브라우저의 팝업 차단을 풀어 주세요.
+        · <b>팝업이 막힘</b> — 이 사이트의 팝업을 허용하거나 전체 화면 로그인을 선택하세요. 카카오톡 등 앱 안에서 연 경우에는 같은 주소를 Safari나 Chrome에서 열어주세요.
       </div>
     </details>
   </div>
@@ -600,7 +602,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 
 <div class="header">
   <h1>마필 데이터 랩</h1>
-  <p id="app-build" style="color:var(--amber)">버전 REPORT-200 · 예측 문서 용량 줄임(중복 브리핑 제거)</p>
+  <!-- 배포할 때마다 번호를 올리고 이번 버전의 변경 사항으로 이 한 줄을 교체한다. -->
+  <p id="app-build" style="color:var(--amber)">버전 REPORT-201 · 모바일 Google 로그인 버튼 표시 · 로그인 후 입력한 Firebase 설정으로 자동 연결</p>
   <p>한국 경마(서울 · 부산경남 · 제주) 마필 기록 관리 및 비교 분석</p>
 </div>
 
@@ -2106,7 +2109,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
     <h2>저장 현황</h2>
     <div id="storage-status"></div>
     <button class="ghost" style="width:100%;padding:8px;margin-top:10px" onclick="renderStorageStatus()">현황 새로고침</button>
-    <button class="ghost" style="width:100%;padding:8px;margin-top:6px" onclick="document.getElementById('fb-setup-overlay').style.display='block'">Firebase 연결 설정 변경</button>
+    <button class="ghost" style="width:100%;padding:8px;margin-top:6px" onclick="openFirebaseSetup()">Firebase 연결 설정 변경</button>
   </div>
 
   <div class="card">
@@ -9807,49 +9810,99 @@ async function initFirebase(cfg) {
 // Firestore 규칙을 request.auth.uid == '내 UID'로 잠그기 위한 최소 구성이다.
 // 로그인 전에는 Firestore를 읽지 않는다 — 규칙이 거부하기 때문이다.
 let auth = null, authUser = null;
+// A proposed configuration belongs to this tab until the signed-in connection succeeds.
+function readPendingConfig() {
+  try { return JSON.parse(sessionStorage.getItem('fbPendingConfig') || 'null'); } catch { return null; }
+}
+let pendingFirebaseConfig = readPendingConfig();
+function rememberPendingConfig(cfg) {
+  pendingFirebaseConfig = cfg;
+  try {
+    if (cfg) sessionStorage.setItem('fbPendingConfig', JSON.stringify(cfg));
+    else sessionStorage.removeItem('fbPendingConfig');
+  } catch { /* Popup login can still complete in the current page. */ }
+}
+function openFirebaseSetup() {
+  hideLoginOverlay();
+  const cfg = pendingFirebaseConfig || getFirebaseConfig() || {};
+  for (const [key, value] of Object.entries(cfg)) {
+    const input = document.getElementById('fb-' + key);
+    if (input) input.value = value;
+  }
+  document.getElementById('fb-setup-err').textContent = '';
+  document.getElementById('fb-setup-overlay').style.display = 'block';
+}
+function setLoginBusy(busy) {
+  for (const id of ['auth-google','auth-redirect','auth-edit-config']) document.getElementById(id).disabled = busy;
+}
 function authErrorText(e) {
   const map = {
     'auth/unauthorized-domain': '이 주소가 Firebase에 등록돼 있지 않습니다.\nAuthentication → 설정 → 승인된 도메인에 현재 주소창의 도메인을 추가해주세요.',
     'auth/operation-not-allowed': 'Google 로그인이 꺼져 있습니다.\nAuthentication → Sign-in method에서 Google을 사용 설정해주세요.',
     'auth/network-request-failed': '네트워크 연결을 확인해주세요.',
-    'auth/popup-blocked': '팝업이 차단됐습니다. 전체 화면 방식으로 다시 시도합니다.',
+    'auth/popup-blocked': '로그인 팝업이 차단됐습니다. 팝업을 허용하거나 아래의 전체 화면 로그인을 눌러주세요.',
+    'auth/operation-not-supported-in-this-environment': '이 브라우저에서는 로그인 창을 열 수 없습니다. 같은 주소를 Safari나 Chrome에서 열어주세요.',
     'auth/popup-closed-by-user': '로그인 창이 닫혔습니다. 다시 시도해주세요.'
   };
   return map[e?.code] || ((e?.message || '로그인에 실패했습니다.') + (e?.code ? ' (' + e.code + ')' : ''));
 }
 function authMessage(text) { const el = document.getElementById('auth-err'); if (el) el.textContent = text || ''; }
-function showLoginOverlay() { document.getElementById('auth-overlay').style.display = 'block'; }
+function showLoginOverlay() {
+  document.getElementById('auth-overlay').style.display = 'block';
+  document.getElementById('fb-setup-overlay').style.display = 'none';
+}
 function hideLoginOverlay() { document.getElementById('auth-overlay').style.display = 'none'; authMessage(''); }
 
 async function ensureSignedIn() {
   if (!auth) return false;
   try { await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) { console.warn(e); }
-  try { await auth.getRedirectResult(); } catch (e) { authMessage(authErrorText(e)); }
+  let returning = false, redirectError = '';
+  try {
+    returning = sessionStorage.getItem('fbGoogleRedirect') === '1';
+    sessionStorage.removeItem('fbGoogleRedirect');
+  } catch { /* A popup does not require our redirect marker. */ }
+  try { await auth.getRedirectResult(); } catch (e) { redirectError = authErrorText(e); }
   const user = auth.currentUser || await new Promise(resolve => {
     const off = auth.onAuthStateChanged(u => { off(); resolve(u); });
   });
   if (user) { authUser = user; renderAuthBadge(); return true; }
   showLoginOverlay();
+  if (redirectError) authMessage(redirectError);
+  else if (returning) authMessage('Google 로그인 결과를 받지 못했습니다. Safari 또는 Chrome에서 이 사이트의 팝업을 허용하고 Google 계정으로 로그인을 다시 눌러주세요.');
   return false;
 }
 
-async function signInGoogle() {
-  if (!auth) { authMessage('Firebase 연결 설정이 먼저 필요합니다.'); return; }
+async function signInGoogle(useRedirect = false) {
+  if (!auth) { openFirebaseSetup(); return; }
+  const button = document.getElementById('auth-google');
+  if (button.disabled) return;
+  setLoginBusy(true);
   authMessage('');
   const provider = new firebase.auth.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const RETRY = ['auth/popup-blocked', 'auth/cancelled-popup-request', 'auth/operation-not-supported-in-this-environment'];
   try {
-    await auth.signInWithPopup(provider);
+    if (useRedirect) {
+      if (pendingFirebaseConfig && !readPendingConfig()) {
+        authMessage('이 브라우저는 연결 설정을 임시 보관할 수 없습니다. Safari나 Chrome에서 이 주소를 열어 로그인해주세요.');
+        return;
+      }
+      try { sessionStorage.setItem('fbGoogleRedirect', '1'); } catch {}
+      await auth.signInWithRedirect(provider);
+      return;
+    }
+    // Call from the button's own tap, before any async setup. Mobile browsers require this.
+    const result = await auth.signInWithPopup(provider);
+    authUser = result.user;
+    await finishFirebaseConnection();
   } catch (e) {
-    if (RETRY.includes(e.code)) { try { await auth.signInWithRedirect(provider); return; } catch (e2) { authMessage(authErrorText(e2)); return; } }
-    authMessage(authErrorText(e)); return;
+    if (['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code)) {
+      document.getElementById('auth-redirect').style.display = 'block';
+    }
+    if (useRedirect) { try { sessionStorage.removeItem('fbGoogleRedirect'); } catch {} }
+    authMessage(authErrorText(e));
+  } finally {
+    setLoginBusy(false);
   }
-  authUser = auth.currentUser;
-  hideLoginOverlay();
-  renderAuthBadge();
-  realtimeSyncStarted = false;
-  await loadAll();
 }
 
 async function signOutGoogle() {
@@ -9899,40 +9952,54 @@ async function saveFirebaseConfig() {
     err.textContent = 'apiKey, projectId, appId는 필수입니다.';
     return;
   }
-  if (!(await initFirebase(cfg))) {
-    err.textContent = '연결에 실패했습니다. 값을 다시 확인해주세요.';
-    return;
-  }
-  // 규칙이 로그인을 요구하므로 쓰기 시험 전에 로그인부터 한다.
-  if (!(await ensureSignedIn())) {
-    err.textContent = '로그인 후 다시 눌러주세요.';
-    return;
-  }
+  if (!cfg.authDomain) cfg.authDomain = cfg.projectId + '.firebaseapp.com';
+  rememberPendingConfig(cfg);
+  const button = document.getElementById('fb-continue');
+  if (button.disabled) return;
+  button.disabled = true;
+  err.textContent = '연결 설정을 확인하고 있습니다…';
   try {
-    const testRef = db.collection('meta').doc('_connection_test');
-    await testRef.set({ checkedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-    await testRef.delete();
-  } catch (e) {
-    err.textContent = e.code === 'permission-denied'
-      ? `로그인은 됐지만 Firestore 규칙이 이 계정을 막고 있습니다. 규칙의 UID가 현재 로그인한 계정(${authUser?.uid || '확인 불가'})과 같은지 확인해주세요.`
-      : `연결은 됐지만 서버 쓰기 시험에 실패했습니다. Firestore 규칙(Rules)에서 write를 허용했는지 확인해주세요.${e.code ? ' (' + e.code + ')' : ''}`;
-    return;
+    if (!(await initFirebase(cfg))) {
+      err.textContent = 'Firebase 설정을 열지 못했습니다. 설정값과 네트워크 연결을 확인해주세요.';
+      return;
+    }
+    if (await ensureSignedIn()) await finishFirebaseConnection();
+  } finally {
+    button.disabled = false;
   }
-  err.textContent = '';
-  localStorage.setItem('fbConfig', JSON.stringify(cfg));
+}
+
+async function finishFirebaseConnection() {
+  if (pendingFirebaseConfig) {
+    showLoginOverlay();
+    setLoginBusy(true);
+    authMessage('로그인한 계정으로 Firebase 연결을 확인하고 있습니다…');
+    try {
+      const testRef = db.collection('meta').doc('_connection_test');
+      await testRef.set({ checkedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      await testRef.delete();
+      localStorage.setItem('fbConfig', JSON.stringify(pendingFirebaseConfig));
+      rememberPendingConfig(null);
+    } catch (e) {
+      authMessage(e.code === 'permission-denied'
+        ? 'Google 로그인은 완료됐습니다. Firestore 접근이 거부됐습니다. 프로그램에서 쓰던 Google 계정을 선택하거나 Firebase 규칙의 UID를 확인해주세요. 현재 UID: ' + authUser.uid
+        : '연결 확인을 마치지 못했습니다. 네트워크와 브라우저의 사이트 데이터 저장 권한을 확인한 뒤 다시 시도해주세요.' + (e.code ? ' (' + e.code + ')' : ''));
+      return;
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+  hideLoginOverlay();
   document.getElementById('fb-setup-overlay').style.display = 'none';
-  realtimeSyncStarted = false;
   renderAuthBadge();
-  loadAll();
+  realtimeSyncStarted = false;
+  await loadAll();
 }
 
 async function checkFirebaseSetup() {
-  const cfg = getFirebaseConfig();
+  const cfg = pendingFirebaseConfig || getFirebaseConfig();
   if (cfg && await initFirebase(cfg)) return true;
-  document.getElementById('fb-setup-overlay').style.display = 'block';
-  if (cfg) {
-    Object.keys(cfg).forEach(k => { const el = document.getElementById('fb-' + k); if (el) el.value = cfg[k]; });
-  }
+  openFirebaseSetup();
   return false;
 }
 
@@ -15299,10 +15366,12 @@ const labOriginal_saveTrials=saveTrials;saveTrials=async function(...args){retur
 const labOriginal_saveSettings=saveSettings;saveSettings=async function(...args){return labOperation(labActionLabel("saveSettings","설정 저장",args),()=>labOriginal_saveSettings.apply(this,args));};
 
 (async function startApp() {
+  const buildNote = document.getElementById('app-build').textContent;
+  document.querySelectorAll('[data-build-note]').forEach(el => { el.textContent = buildNote; });
   loadUndoAction();
   const ok = await checkFirebaseSetup();
   // 로그인 전에는 Firestore를 건드리지 않는다. 규칙이 거부하므로 읽어도 의미가 없다.
-  if (ok && await ensureSignedIn()) await loadAll();
+  if (ok && await ensureSignedIn()) await finishFirebaseConnection();
   mountAuthCard();
   toggleQuickMode();
   updateCheckpointTableVisibility('r');
