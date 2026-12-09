@@ -603,7 +603,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 <div class="header">
   <h1>마필 데이터 랩</h1>
   <!-- 배포할 때마다 번호를 올리고 이번 버전의 변경 사항으로 이 한 줄을 교체한다. -->
-  <p id="app-build" style="color:var(--amber)">버전 REPORT-202 · 편성표 부담중량 조건 저장·표시 · 촬영표 예상 각질 위치 이동 및 직접 수정</p>
+  <p id="app-build" style="color:var(--amber)">버전 REPORT-203 · 편성표 바로 저장 · 첫 당일 메모 저장 오류 수정 · 채팅 조회에 당일 메모·유리 각질·진로·외부 예상 포함</p>
   <p>한국 경마(서울 · 부산경남 · 제주) 마필 기록 관리 및 비교 분석</p>
 </div>
 
@@ -1901,7 +1901,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
     <div style="display:flex;gap:8px"><button class="action" style="flex:1;margin-top:0" onclick="downloadAnalysisBrief()">브리핑 내려받기</button><button class="ghost" style="flex:1" onclick="vr186Final('download')">변경사항 내려받기</button></div>
     <p class="list-sub">브리핑 내려받기: 수정 사항까지 반영한 전체 브리핑. 변경사항 내려받기: 마지막으로 '브리핑 내려받기'를 한 뒤 바뀐 것 전부(주로·출전취소·마체중·기수·장구·승부·사용자 메모 등)와 당일 앞 경주 결과 전체, 새 외부 예상, JSON 틀. 변경사항 내려받기는 몇 번을 눌러도 기준이 바뀌지 않고, 브리핑 내려받기를 다시 해야 기준이 새로 잡힙니다.</p>
     <button class="action" id="forecast-save" onclick="saveForecastFromPredict()">예측 저장 → 예상 복기 (빈칸 가능)</button>
-    <p class="list-sub">마필만 선택해도 임시 저장할 수 있습니다. 내용을 바꾼 뒤 아직 재분석하지 않았다면 오래된 브리핑은 지우고 입력한 편성만 저장합니다.</p>
+    <p class="list-sub">편성표 바로 아래의 ‘편성 저장’을 누르면 채팅에서 분석할 수 있습니다. 마필만 선택해도 임시 저장할 수 있습니다. 내용을 바꾼 뒤 아직 재분석하지 않았다면 오래된 브리핑은 지우고 입력한 편성만 저장합니다.</p>
     <div id="copy-msg" style="font-size:13px;color:var(--green);margin-top:6px;display:none">복사되었습니다.</div>
     <div id="vr168-box" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line,#333)"></div>
   </div>
@@ -11228,12 +11228,18 @@ async function vr195FlushDayNote(){
   if(!await saveDayNote())throw new Error('오늘 경주 메모를 저장하지 못했습니다. 메모·주로·날씨 저장을 다시 눌러주세요.');
 }
 async function saveForecastFromPredict(options={}){
-  const btn=document.getElementById('forecast-save'),msg=document.getElementById('p-err');if(btn.disabled)return;
-  try{await vr195FlushDayNote();}catch(e){msg.textContent=e.message;throw e;}
-  const selected=selectedPredictionHorses();if(!selected.length){msg.textContent='마필을 한 마리 이상 선택해주세요.';return;}
-  for(const h of selected)if(!validateConditionCounts(document.getElementById('jw-'+h.id),msg))return;
+  const btn=document.getElementById('forecast-save');
+  const msg=document.getElementById(options.entryOnly?'es-save-msg':'p-err');
+  if(btn.disabled)return;
   btn.disabled=true;
   try{
+    const selected=selectedPredictionHorses();
+    if(!selected.length){msg.textContent='편성표를 채우거나 출전마를 먼저 선택해주세요.';return;}
+    for(const h of selected)if(!validateConditionCounts(document.getElementById('jw-'+h.id),msg))return;
+    if(options.entryOnly && (!br122Val('ev-cutoff') || !br122Val('p-track') || !(Number(br122Val('p-raceno'))>0))){
+      msg.textContent='채팅에서 경주를 찾을 수 있도록 경주일·경마장·경주번호를 확인해주세요.';return;
+    }
+    await vr195FlushDayNote();
     const get=id=>document.getElementById(id)?.value||'',val=(prefix,id)=>get(prefix+id);
     const date=get('ev-cutoff'),track=get('p-track'),raceNo=get('p-raceno');
     let existing=predictions.find(p=>p.id===editingDraftId);
@@ -11280,6 +11286,12 @@ async function saveForecastFromPredict(options={}){
     try{await savePredictions();}catch(e){predictions=listBefore;if(existing){Object.keys(existing).forEach(k=>delete existing[k]);Object.assign(existing,before);}else predictions=predictions.filter(p=>p.id!==next.id);throw e;}
     editingDraftId=next.id;editingPredictionBase=evStable(existing||next);
     if(options.keepForm){refreshForecastChoices();return predictions.find(p=>p.id===next.id);}
+    if(options.entryOnly){
+      renderReview();
+      resetPredictForm();
+      msg.textContent=date+' '+track+' '+raceNo+'경주 편성 저장 완료 · 예상 복기에서 확인하거나 다음 편성표를 넣으세요.';
+      return;
+    }
     renderReview();openForecastReview(next.id);
     document.getElementById('forecast-review-message').textContent=fresh?'최신 브리핑과 편성을 저장했습니다.':'편성을 임시 저장했습니다. 빈칸은 나중에 채우고 비교 분석하세요. 현재 조건의 브리핑은 아직 없습니다.';
     resetPredictForm();
@@ -11288,7 +11300,7 @@ async function saveForecastFromPredict(options={}){
 }
 function mountForecastWorkflow() {
   for(const prefix of ['h','he'])document.getElementById(prefix+'-err').insertAdjacentHTML('beforebegin','<label>기본 각질 (사용자 판단 · 선택)</label><select id="'+prefix+'-style">'+evOptions(['','자유','도주','선행','선입','추입'],'')+'</select>');
-  const toolbar=document.createElement('div');toolbar.className='card';toolbar.innerHTML='<h2>경주 분석</h2><p class="list-sub">같은 경주를 불러와 체중·승부 정보를 채운 뒤 비교 분석하고 저장하세요. 브리핑은 최신 한 개만 남습니다. 예상 확정 뒤에도 경주 결과를 저장하기 전까지 수정할 수 있습니다.</p><select id="forecast-loadselect"></select><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" style="flex:1" onclick="loadDraft(document.getElementById(\'forecast-loadselect\').value)">저장한 경주 불러오기 / 수정</button><button class="ghost danger" style="width:auto;padding:8px 14px" onclick="deleteSelectedPrediction(\'forecast-loadselect\',\'p-err\')">선택한 경주 삭제</button></div><input id="p-stage" type="hidden" value="분석"><p class="list-sub" style="margin-top:8px">자료를 보완한 뒤 브리핑을 다시 생성하고 분석을 요청하세요. AI 판단과 내 예상 각질은 예측 저장 후 <b>예상 복기 탭 → 예측중 경주</b> 화면에서 넣습니다.</p>';
+  const toolbar=document.createElement('div');toolbar.className='card';toolbar.innerHTML='<h2>경주 분석</h2><p class="list-sub">편성표를 채우고 ‘편성 저장’을 누르면 경마기록에서 분석할 수 있습니다. 파일로 받을 브리핑은 ‘비교 분석하기’로 만드세요. 예상 확정 뒤에도 경주 결과를 저장하기 전까지 수정할 수 있습니다.</p><select id="forecast-loadselect"></select><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" style="flex:1" onclick="loadDraft(document.getElementById(\'forecast-loadselect\').value)">저장한 경주 불러오기 / 수정</button><button class="ghost danger" style="width:auto;padding:8px 14px" onclick="deleteSelectedPrediction(\'forecast-loadselect\',\'p-err\')">선택한 경주 삭제</button></div><input id="p-stage" type="hidden" value="분석"><p class="list-sub" style="margin-top:8px">자료를 보완한 뒤 브리핑을 다시 생성하고 분석을 요청하세요. AI 판단과 내 예상 각질은 예측 저장 후 <b>예상 복기 탭 → 예측중 경주</b> 화면에서 넣습니다.</p>';
   document.getElementById('tab-predict').prepend(toolbar);
   const exportCard=document.getElementById('export-card');document.getElementById('pace-map').before(exportCard);
   for(const prefix of ['r','re']){const anchor=document.getElementById(prefix+'-err');anchor.insertAdjacentHTML('beforebegin',conditionFieldsHTML(prefix));}
@@ -12698,6 +12710,8 @@ async function handleEntrySheetFile(ev) {
   { const sp = document.getElementById('es-speed'); if (sp) sp.textContent = ''; }
   document.getElementById('es-apply').style.display = 'none';
   if (!file) return;
+  ev.target.disabled=true;
+  document.getElementById('es-save-msg').textContent='';
   msg.textContent = '편성표를 읽는 중…';
   try {
     const buf = await file.arrayBuffer();
@@ -12722,7 +12736,7 @@ async function handleEntrySheetFile(ev) {
     { const sp = document.getElementById('es-speed'); if (sp) { sp.textContent = '지난 경주 주로빠르기 확인 중…'; sp.textContent = vr196FillSummary(await vr196FillSpeeds(parsed.horses)); } }
   } catch (e) {
     msg.textContent = '편성표를 읽지 못했습니다: ' + e.message;
-  } finally { ev.target.value = ''; }
+  } finally { ev.target.value = ''; ev.target.disabled=false; }
 }
 async function applyEntrySheet() {
   if (!entrySheet) return;
@@ -12800,10 +12814,22 @@ async function applyEntrySheet() {
   fillPredictRaceOptions(sameDebutRace&&debutBefore.size?raceOptionsBefore:savedDebutRace||{isFeature:!!race.isFeature||away,featureName:race.featureName||''});
   refreshPredictAlerts();
   msg.textContent = list.length + '두를 편성에 채웠습니다.' + (added ? ' 새 마필 ' + added + '두를 자동 등록했으니 마필 관리에서 확인해주세요.' : '') + (fixedExisting.size ? ' 산지·성별·출생연도를 바로잡은 마필: ' + [...fixedExisting].map(x => x.name).join(', ') + '.' : '') +
-    ' 마체중·인기순위·배당은 편성표에 없으니 직접 채워주세요.' +
+    ' 아래 편성 저장을 누르면 경마기록에서 불러올 수 있습니다.' +
     (()=>{const miss=list.filter(h=>!h.distStat).map(h=>h.gate+'번');return miss.length?' 이번 거리 통산을 읽지 못한 말: '+miss.join(', ')+'.':' 이번 거리 통산을 출전 정보에 담았습니다.';})();
   document.getElementById('es-apply').style.display = 'none';
   entrySheet = null;
+}
+async function saveEntryCard(button){
+  if(button.disabled)return;
+  const msg=document.getElementById('es-save-msg');
+  if(document.getElementById('es-file').disabled || entrySheet){
+    msg.textContent='편성표를 읽은 뒤 ‘이 편성으로 채우기’를 먼저 눌러주세요.';return;
+  }
+  button.disabled=true;
+  const file=document.getElementById('es-file');file.disabled=true;
+  try{await saveForecastFromPredict({entryOnly:true});}
+  catch(e){msg.textContent='편성 저장 실패: '+e.message;}
+  finally{file.disabled=false;button.disabled=false;}
 }
 function mountEntrySheetImport() {
   const card = document.createElement('div');
@@ -12811,7 +12837,8 @@ function mountEntrySheetImport() {
   card.innerHTML = '<h2>편성표 PDF 가져오기</h2><p class="list-sub">마사회가 경주 전 배포하는 "오늘의 경주" 편성표 PDF를 넣으면 출전마 편성(마번·마명·기수·부담중량·레이팅·장구)을 자동으로 채웁니다. 등록에 없는 마필은 자동 등록합니다.</p>' +
     '<input type="file" id="es-file" accept=".pdf,application/pdf" onchange="handleEntrySheetFile(event)">' +
     '<div id="es-preview" style="margin-top:8px"></div><button class="action" id="es-apply" style="display:none" onclick="applyEntrySheet()">이 편성으로 채우기</button>' +
-    '<p id="es-msg" class="list-sub" role="status"></p><p id="es-speed" class="list-sub" style="white-space:pre-wrap"></p>';
+    '<p id="es-msg" class="list-sub" role="status"></p><p id="es-speed" class="list-sub" style="white-space:pre-wrap"></p>' +
+    '<button class="action" id="es-save" onclick="saveEntryCard(this)">편성 저장</button><p id="es-save-msg" class="list-sub" role="status"></p>';
   const host = document.getElementById('tab-predict');
   const anchor = host.querySelector('.bc-card');
   if (anchor) anchor.after(card); else host.insertBefore(card, host.firstElementChild);
@@ -14287,8 +14314,8 @@ async function labSaveSettings(){
   if(labSame(labSettingsBase,settings))return;
   let lastError=null;
   for(let i=0;i<3;i++){
-    const server=labReadServer('settings',await labRef('settings','settings').get({source:'server'}))||{};
-    const merged=vr193Merge(labSettingsBase,settings,server);
+    const server=labReadServer('settings',await labRef('settings','settings').get({source:'server'}));
+    const merged=vr193Merge(labSettingsBase,settings,server||{});
     try{
       await labWritePart([{name:'settings',id:'settings',before:server,after:merged}],{guard:true});
       Object.keys(settings).forEach(k=>delete settings[k]);Object.assign(settings,labClean(merged));
@@ -15393,7 +15420,7 @@ const labOriginal_saveEvidenceRace=saveEvidenceRace;saveEvidenceRace=async funct
 
 const labOriginal_saveForecastReview=saveForecastReview;saveForecastReview=async function(...args){return labOperation(labActionLabel("saveForecastReview","예상 판단·지목 저장",args),()=>labOriginal_saveForecastReview.apply(this,args));};
 
-const labOriginal_saveForecastFromPredict=saveForecastFromPredict;saveForecastFromPredict=async function(...args){return labOperation(labActionLabel("saveForecastFromPredict","편성·브리핑 저장",args),()=>labOriginal_saveForecastFromPredict.apply(this,args));};
+const labOriginal_saveForecastFromPredict=saveForecastFromPredict;saveForecastFromPredict=async function(...args){return labOperation(labActionLabel("saveForecastFromPredict",args[0]?.entryOnly?"편성 저장":"편성·브리핑 저장",args),()=>labOriginal_saveForecastFromPredict.apply(this,args));};
 
 const labOriginal_saveHistoricalStyleSettings=saveHistoricalStyleSettings;saveHistoricalStyleSettings=async function(...args){return labOperation(labActionLabel("saveHistoricalStyleSettings","각질 기준·분류 저장",args),()=>labOriginal_saveHistoricalStyleSettings.apply(this,args));};
 
