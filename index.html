@@ -603,7 +603,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 <div class="header">
   <h1>마필 데이터 랩</h1>
   <!-- 배포할 때마다 번호를 올리고 이번 버전의 변경 사항으로 이 한 줄을 교체한다. -->
-  <p id="app-build" style="color:var(--amber)">버전 REPORT-203 · 편성표 바로 저장 · 첫 당일 메모 저장 오류 수정 · 채팅 조회에 당일 메모·유리 각질·진로·외부 예상 포함</p>
+  <p id="app-build" style="color:var(--amber)">버전 REPORT-204 · 촬영표 예상 각질 미리 선택 · 변경한 마필 각질 한 번에 저장</p>
   <p>한국 경마(서울 · 부산경남 · 제주) 마필 기록 관리 및 비교 분석</p>
 </div>
 
@@ -11663,12 +11663,12 @@ function bcStyleShort(v){return String(v||'').replace('중단권 추입','중단
 // 이번 출전마끼리 비교한 상대 투영값(fsProject)을 쓴다. 촬영 전날에는 AI 판단 JSON이
 // 아직 없어 빈칸이 되기 때문이다. 투영값은 점선으로 구분해 확정처럼 말하지 않게 한다.
 function bcPlanStyle(run, proj, analysisStyle='') {
-  const saved = bcStyleShort(run.planStyle || run.aiPlanStyle || analysisStyle);
-  if (saved) return { style: saved, styleAuto: false, styleWhy: '' };
-  const v = proj && proj.get(run.horseId);
-  if (!v) return { style: '', styleAuto: false, styleWhy: '' };
+  const manual=bcStyleShort(run.planStyle), ai=bcStyleShort(run.aiPlanStyle||analysisStyle);
+  const v=proj.get(run.horseId);
+  const defaultStyle=ai||bcStyleShort(v?.style);
+  if(manual||ai||!v)return {style:manual||defaultStyle,defaultStyle,styleAuto:false,styleWhy:''};
   return {
-    style: bcStyleShort(v.style), styleAuto: true,
+    style:defaultStyle,defaultStyle,styleAuto:true,
     styleWhy: '상대 비교 투영 · ' + v.band + ' ' + (v.mates + 1) + '두 중 하나 · 성향 ' + v.score.toFixed(2) + ' · 확신 ' + v.conf + (v.contest ? ' · ' + v.contest + '두와 접전' : '') + ' · ' + v.basis
   };
 }
@@ -11683,13 +11683,15 @@ function bcShort(d){return String(d||'').slice(5).replace('-','.');}
 function bcAgeLabel(h,date){if(!h)return '';const o={'국산':'한','외산':'외','국산(포)':'포','한라마':'한','제주마':'제'}[h.origin]||'';const s={'수컷':'수','암컷':'암','거세마':'거'}[h.sex]||'';return o+(horseAgeAt(h,date)||'')+s;}
 function bcRaced(r){return r.raceStatus!=='출전취소'&&r.raceStatus!=='제외';}
 function bcPredictionLabel(p){const outs=(p.runners||[]).filter(r=>bcOut(p,r)).length;return (p.date||'날짜 미정')+' '+(p.track||'')+' '+(p.raceNo?p.raceNo+'경주':'경주번호 미정')+' · '+(p.distance||'-')+'m'+weightSuffix(p)+' · '+((p.runners||[]).length-outs)+'두'+(outs?' (취소·제외 '+outs+')':'')+(p.draft?' (작성중)':p.settled?' (복기완료)':'');}
-function bcRows(p){
-  const fam=bcFamily(p.track),dist=Number(p.distance)||0;
+function bcRaceStyles(p){
   const aiStyles=new Map((labDefaultAnalysis(p)?.마필판단||[]).map(h=>[String(h.마필키),h.예상각질]));
-  // 이번 예상 각질은 출전마 전체를 한 번에 비교해야 나온다. 행별로 따로 계산할 수 없다.
-  // 취소·제외마는 자리싸움에 끼지 않으므로 줄 세우기에서 뺀다.
+  const active=(p.runners||[]).filter(run=>!bcOut(p,run));
   const pool=records.filter(r=>r.date&&(!p.date||r.date<p.date));
-  const proj=fsProject((p.runners||[]).filter(run=>!bcOut(p,run)).map(run=>({horseId:run.horseId,gate:bcNum(run.gate)})),dist,pool);
+  const proj=fsProject(active.map(run=>({horseId:run.horseId,gate:bcNum(run.gate)})),Number(p.distance)||0,pool);
+  return new Map(active.map(run=>[String(run.horseId),bcPlanStyle(run,proj,aiStyles.get(String(run.horseId)))]));
+}
+function bcRows(p){
+  const fam=bcFamily(p.track),dist=Number(p.distance)||0,styles=bcRaceStyles(p);
   const rows=(p.runners||[]).map(run=>{
     const h=horses.find(x=>x.id===run.horseId);
     const out=bcOut(p,run);
@@ -11709,7 +11711,7 @@ function bcRows(p){
     }));
     return {gate:bcNum(run.gate),name:h?h.name:'(삭제된 마필)',age:bcAgeLabel(h,p.date),rating:run.rating,ratingD:bcDelta(run.rating,last?.rating),
       weight:run.weight,weightD:bcDelta(run.weight,last?.weight),weeks,jockey:bcJockeyName(run.jockey),claim:(String(run.jockey||'').match(/\(\s*-?\d+\s*\)/)||[''])[0].replace(/\s/g,''),trainer,
-      recent,...bcPlanStyle(run,proj,aiStyles.get(String(run.horseId))),s1f:best('s1f'),l3f:best('l3f'),time:best('time')};
+      recent,...styles.get(String(run.horseId)),s1f:best('s1f'),l3f:best('l3f'),time:best('time')};
   }).sort((a,b)=>(a.gate??99)-(b.gate??99));
   // 초반·후반 기록 상위 3두(동률 포함). 비교할 말이 2두 미만이면 표시하지 않는다.
   const top=key=>{const v=rows.map(r=>r[key]).filter(v=>v!==null).sort((a,b)=>a-b);const cut=v.length>=4?v[2]:Infinity;return r=>r[key]!==null&&v.length>=2&&r[key]<=cut;};
@@ -11774,39 +11776,83 @@ function stepBroadcast(dir){const p=predictions.find(x=>x.id===bcCurrentId);if(!
 function toggleBroadcastFullscreen(){const box=document.getElementById('broadcast-view');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(box.requestFullscreen)box.requestFullscreen().catch(()=>{});}
 function bcShowBar(){const bar=document.getElementById('bc-bar');if(!bar)return;bar.style.opacity='1';clearTimeout(bcHideTimer);bcHideTimer=setTimeout(()=>{bar.style.opacity='0';},2500);}
 function openBroadcastFromSelect(prefix){const v=document.getElementById(prefix+'-bc-select')?.value;if(v)openBroadcast(v);}
+// Unsubmitted choices belong to the race, including when its other editor is open.
+const bcStyleEdits=new Map();
+function bcSyncStyleEditors(raceId,state){
+  for(const details of document.querySelectorAll('.bc-card details[open]')){
+    if(details.dataset.raceId!==raceId)continue;
+    for(const select of details.querySelectorAll('.bc-runners select')){
+      select.value=state.changes.get(select.dataset.horseId)?.style ?? select.dataset.savedStyle;
+      select.disabled=state.saving;
+    }
+    const button=details.querySelector('.bc-save-styles');
+    button.disabled=state.saving||!state.changes.size;
+    button.textContent=state.saving?'저장 중…':state.changes.size?'변경한 '+state.changes.size+'두 저장':'예상 각질 저장';
+    details.querySelector('[role="status"]').textContent=state.message;
+  }
+}
 function bcRenderEditor(prefix){
   const details=document.getElementById(prefix+'-bc-editor');
   if(!details?.open)return;
-  const box=details.querySelector('.bc-runners');
+  const box=details.querySelector('.bc-runners'),button=details.querySelector('.bc-save-styles');
   const p=predictions.find(x=>x.id===document.getElementById(prefix+'-bc-select').value && !x.settled);
-  box.replaceChildren();
-  for(const run of [...(p?.runners||[])].filter(r=>!bcOut(p,r)).sort((a,b)=>Number(a.gate)-Number(b.gate))){
+  box.replaceChildren();details.dataset.raceId=p?.id||'';
+  if(!p){
+    button.disabled=true;button.textContent='예상 각질 저장';
+    details.querySelector('[role="status"]').textContent='';
+    box.textContent='수정할 출전마가 없습니다.';return;
+  }
+  if(!bcStyleEdits.has(p.id))bcStyleEdits.set(p.id,{changes:new Map(),saving:false,message:''});
+  const state=bcStyleEdits.get(p.id),styles=bcRaceStyles(p);
+  for(const run of [...(p.runners||[])].sort((a,b)=>Number(a.gate)-Number(b.gate))){
+    const id=String(run.horseId),forecast=styles.get(id);
+    if(!forecast)continue;
     const label=document.createElement('label'), select=document.createElement('select');
     label.textContent=run.gate+'번 '+horseName(run.horseId);
-    for(const style of FR_STYLES)select.add(new Option(style||'기본값 사용',style));
-    select.value=run.planStyle||'';
-    label.append(select);box.append(label);
-    select.onchange=async()=>{
-      const style=select.value, old=run.planStyle||'';
-      const status=details.querySelector('[role="status"]');
-      select.disabled=true;status.textContent='저장 중…';
-      try{
-        await labOperation('예상 각질 수정',async()=>{
-          const current=predictions.find(x=>x.id===p.id);
-          const runner=current?.runners.find(r=>r.horseId===run.horseId);
-          if(!runner || current.settled || bcOut(current,runner) || (runner.planStyle||'')!==old)
-            throw new Error('편성이 변경되었습니다. 마번과 각질을 다시 확인해주세요.');
-          const next=labClean(current);
-          next.runners.find(r=>r.horseId===run.horseId).planStyle=style;
-          await lab147Persist(current,next);
-          Object.assign(current,next);
-        });
-        status.textContent=p.track+' '+p.raceNo+'경주 '+run.gate+'번 · '+(style||'기본값')+' 저장 완료';
-      }catch(e){status.textContent='예상 각질 저장 실패 · '+e.message;}
-      finally{refreshBroadcastSelects();}
+    select.dataset.horseId=id;select.dataset.savedStyle=forecast.style;
+    const choices=new Set([...FR_STYLES.filter(Boolean),forecast.defaultStyle,forecast.style]);
+    if(state.changes.has(id))choices.add(state.changes.get(id).style);
+    for(const style of choices)select.add(new Option(style||'미정',style));
+    const original=run.planStyle||'';
+    select.onchange=()=>{
+      if(state.saving)return;
+      if(select.value===forecast.style)state.changes.delete(id);
+      else state.changes.set(id,{style:select.value,before:original,gate:String(run.gate)});
+      state.message='';
+      bcSyncStyleEditors(p.id,state);
     };
+    label.append(select);box.append(label);
   }
   if(!box.children.length)box.textContent='수정할 출전마가 없습니다.';
+  button.onclick=()=>bcSaveStyles(p.id);
+  bcSyncStyleEditors(p.id,state);
+}
+async function bcSaveStyles(raceId){
+  const state=bcStyleEdits.get(raceId);
+  if(!state?.changes.size||state.saving)return;
+  state.saving=true;state.message='';bcSyncStyleEditors(raceId,state);
+  try{
+    await labOperation('예상 각질 일괄 저장',async()=>{
+      const p=predictions.find(x=>x.id===raceId && !x.settled);
+      if(!p)throw new Error('수정할 수 있는 경주인지 확인해주세요.');
+      const styles=bcRaceStyles(p),next=labClean(p);
+      const runners=new Map(next.runners.map(run=>[String(run.horseId),run]));
+      const conflicts=[];
+      for(const [id,change] of state.changes){
+        const run=runners.get(id),forecast=styles.get(id);
+        if(!forecast||String(run.gate)!==change.gate||
+           ((run.planStyle||'')!==change.before && forecast.style!==change.style)){
+          conflicts.push(change.gate+'번');state.changes.delete(id);continue;
+        }
+        if(forecast.style!==change.style)run.planStyle=change.style===forecast.defaultStyle?'':change.style;
+      }
+      if(conflicts.length)throw new Error(conflicts.join(', ')+'의 편성 또는 저장 각질이 바뀌었습니다. 최신 값을 확인하고 다시 저장해주세요.');
+      if(!labSame(p,next)){await lab147Persist(p,next);Object.assign(p,next);}
+      state.message=p.track+' '+p.raceNo+'경주 · '+state.changes.size+'두 예상 각질 저장 완료';
+    });
+    state.changes.clear();
+  }catch(e){state.message='저장 실패 · '+e.message;}
+  finally{state.saving=false;refreshBroadcastSelects();}
 }
 function refreshBroadcastSelects(){
   // 복기가 끝난 경주는 촬영할 일이 없으니 목록에서 뺀다.
@@ -11869,7 +11915,7 @@ function mountBroadcast(){
 .vc-table td.vc-why{white-space:normal;text-align:left;font-size:12px;color:var(--text-dim);max-width:340px}`;document.head.append(css);
   const card=prefix=>{const c=document.createElement('div');c.className='card bc-card';c.innerHTML='<h2>촬영 화면</h2><p class="list-sub">저장한 경주 예측을 방송용 표 한 장으로 띄웁니다. 띄운 뒤 ←/→ 키로 같은 날 다른 경주, F로 전체화면, Esc로 닫기.</p><select id="'+prefix+'-bc-select"></select><button class="action" onclick="openBroadcastFromSelect(\''+prefix+'\')">촬영 화면 띄우기</button>';
     const details=document.createElement('details');details.id=prefix+'-bc-editor';
-    details.innerHTML='<summary>예상 각질 수정</summary><div class="grid2 bc-runners"></div><p class="list-sub" role="status"></p>';
+    details.innerHTML='<summary>예상 각질 수정</summary><div class="grid2 bc-runners"></div><button type="button" class="action bc-save-styles" disabled>예상 각질 저장</button><p class="list-sub" role="status"></p>';
     c.append(details);
     details.ontoggle=()=>bcRenderEditor(prefix);
     c.querySelector('select').onchange=()=>{details.querySelector('[role="status"]').textContent='';bcRenderEditor(prefix);};
