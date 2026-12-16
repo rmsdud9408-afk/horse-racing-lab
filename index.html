@@ -603,7 +603,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 <div class="header">
   <h1>마필 데이터 랩</h1>
   <!-- 배포할 때마다 번호를 올리고 이번 버전의 변경 사항으로 이 한 줄을 교체한다. -->
-  <p id="app-build" style="color:var(--amber)">버전 REPORT-205 · 결과·영상으로 임시 복기 저장 · 앞 경주 최신 복기 조회 · 심판 확인 후 최종본으로 갱신</p>
+  <p id="app-build" style="color:var(--amber)">버전 REPORT-206 · 편성·분석 저장 시 해당 경주만 갱신 · 되돌리기 이력 분할 저장으로 메모리 부담 완화</p>
   <p>한국 경마(서울 · 부산경남 · 제주) 마필 기록 관리 및 비교 분석</p>
 </div>
 
@@ -2413,11 +2413,17 @@ async function undoLastAction() {
   }
 }
 
+function labStorageMessage(error) {
+  if(error?.name==='DataCloneError'||/out of memory/i.test(error?.message||''))return '브라우저에서 저장 자료를 복사할 메모리가 부족합니다. 입력 내용을 따로 보관하고 다른 탭을 닫은 뒤 다시 시도해주세요.';
+  if(error?.name==='QuotaExceededError')return '이 기기의 브라우저 저장 공간이 부족합니다. 기기의 여유 공간을 확인해주세요.';
+  if(error?.code==='resource-exhausted')return 'Firestore에서 사용량 또는 처리 한도 오류가 발생했습니다. Firebase 콘솔의 Firestore 사용량을 확인해주세요.';
+  return error?.message||'연결 상태를 확인해주세요.';
+}
 function showStorageError(name, error) {
   const labels = { horses: '마필', jockeys: '기수', trainers: '마방', records: '경주 기록', predictions: '예상', trials: '주행심사' };
   const code = error && error.code ? `\n오류 코드: ${error.code}` : '';
   const denied=/permission|unauthenticated/i.test(error?.code||'');
-  alert(`${labels[name] || name} 데이터를 서버에 저장하지 못했습니다.\n입력 화면을 유지한 채 다시 저장해주세요.\n${denied?'계정 권한과 Firestore 규칙을 확인해주세요.':'오류 내용: '+(error?.message||'연결 상태를 확인해주세요.')}${code}`);
+  alert(`${labels[name] || name} 데이터를 서버에 저장하지 못했습니다.\n입력 화면을 유지한 채 다시 저장해주세요.\n${denied?'계정 권한과 Firestore 규칙을 확인해주세요.':labStorageMessage(error)}${code}`);
 }
 // REPORT-190: 예측 화면 저장은 화면이 쓰는 칸만 덮어쓴다(다른 칸은 기존 값을 그대로 이어받음).
 // 그래서 '다른 저장으로 변경' 검사는 화면이 쓰는 칸만 비교한다. 브리핑 전달 기록·AI 판정·외부 예상 같은 다른 저장은 충돌이 아니다.
@@ -2515,8 +2521,11 @@ async function syncCollectionNow(name, arr) {
 // 같은 컬렉션의 저장을 순서대로 실행해 빠른 연속 입력끼리 서로 덮어쓰지 않게 한다.
 async function syncCollection(name, arr) {
   const targetArr = snapshotClone(arr);
+  return queueCollectionSave(name,()=>syncCollectionNow(name,targetArr));
+}
+async function queueCollectionSave(name,write) {
   const previous = syncQueues[name] || Promise.resolve();
-  const task = previous.catch(() => {}).then(() => syncCollectionNow(name, targetArr));
+  const task = previous.catch(() => {}).then(write);
   syncQueues[name] = task;
   try {
     await task;
@@ -8773,7 +8782,7 @@ async function savePickFromAnalysis(isDraft) {
       const before=snapshotClone(existing);
       payload.aiNeedsReview=existing.analysisSnapshot?.brief!==payload.analysisSnapshot.brief;
       Object.assign(existing, payload);
-      try {await savePredictions();}catch(e){Object.keys(existing).forEach(k=>delete existing[k]);Object.assign(existing,before);throw e;}
+      try {await savePredictionEdits([existing]);}catch(e){Object.keys(existing).forEach(k=>delete existing[k]);Object.assign(existing,before);throw e;}
       msg.textContent = isDraft
         ? `작성중 예상이 갱신되었습니다. (출전마 ${runners.length}두)`
         : `예상이 확정되었습니다. 경주 후 복기 탭에서 착순만 입력하세요.`;
@@ -8794,7 +8803,7 @@ async function savePickFromAnalysis(isDraft) {
   }, payload);
   predictions.push(createdPrediction);
 
-  try {await savePredictions();}catch(e){predictions=predictions.filter(p=>p.id!==createdPrediction.id);throw e;}
+  try {await savePredictionEdits([createdPrediction]);}catch(e){predictions=predictions.filter(p=>p.id!==createdPrediction.id);throw e;}
   if(isDraft) editingDraftId=createdPrediction.id;
   editingPredictionBase=evStable(createdPrediction);
   msg.textContent = isDraft
@@ -11190,7 +11199,7 @@ async function saveForecastReview(finalize) {
   }
   const before = snapshotClone(p); forecastSaving = true;
   try {
-    Object.assign(p, next); await savePredictions(); forecastReviewBase = evStable(p); renderReview();
+    Object.assign(p, labDerivedPrediction(next)); await savePredictionEdits([p]); forecastReviewBase = evStable(p); renderReview();
     frSyncPredictTab(p);
     const n = contract?contract.마필판단.length:next.aiContract?.analyses?.at(-1)?.마필판단.length||next.runners.filter(r => !r.cancelled && Object.keys(r.aiJudgments || {}).length).length;
     fr129Message((finalize ? '예상 확정 완료. 아래 "결과 대기 중"에서 경주를 눌러 결과를 입력하세요.' : '저장했습니다.') + ' (AI 판단 저장 ' + n + '두) — 다시 고치려면 위 목록에서 경주를 고르세요.');
@@ -11303,13 +11312,13 @@ async function saveForecastFromPredict(options={}){
       next.rosterRevisions=[...(existing.rosterRevisions||[]),{at:new Date().toISOString(),reason:'출전 편성 변경 전 원본 보존',prediction:archived}];
     }
     const before=existing?snapshotClone(existing):null,listBefore=predictions.slice();
-    if(existing)Object.assign(existing,next);else predictions.push(next);
+    if(existing)Object.assign(existing,labDerivedPrediction(next));else predictions.push(next);
     if(dropIds.length)predictions=predictions.filter(p=>!dropIds.includes(p.id));
-    try{await savePredictions();}catch(e){predictions=listBefore;if(existing){Object.keys(existing).forEach(k=>delete existing[k]);Object.assign(existing,before);}else predictions=predictions.filter(p=>p.id!==next.id);throw e;}
+    try{await savePredictionEdits([existing||next],dropIds);}catch(e){predictions=listBefore;if(existing){Object.keys(existing).forEach(k=>delete existing[k]);Object.assign(existing,before);}else predictions=predictions.filter(p=>p.id!==next.id);throw e;}
     editingDraftId=next.id;editingPredictionBase=evStable(existing||next);
     if(options.keepForm){refreshForecastChoices();return predictions.find(p=>p.id===next.id);}
     if(options.entryOnly){
-      renderReview();
+      lab143Render('renderReview','tab-review',()=>renderReview());
       resetPredictForm();
       msg.textContent=date+' '+track+' '+raceNo+'경주 편성 저장 완료 · 예상 복기에서 확인하거나 다음 편성표를 넣으세요.';
       return;
@@ -14113,7 +14122,7 @@ async function prSave() {
     if(new Blob([JSON.stringify(predictionToServer(next))]).size>850000)throw new Error('이 경주의 저장 용량이 커졌습니다. 기존 복기를 지우지 않고 저장을 중단했습니다. 백업 후 별도 보관 구조로 확장이 필요합니다.');
     prSaving=true;document.getElementById('pr-race').disabled=true;document.getElementById('pr-stage').disabled=true;document.getElementById('pr-work').inert=true;msg.textContent='복기를 저장하는 중…';
     timer=setTimeout(()=>{msg.textContent='서버 응답이 지연되고 있습니다. 요청은 계속 진행 중입니다. 새로고침하지 말고 완료 안내를 기다려주세요.';},60000);
-    await syncCollection('predictions',predictions.map(x=>x.id===p.id?next:x));
+    await savePredictionEdits([next]);
     const current=predictions.find(x=>x.id===p.id);if(current){current.postReviews=next.postReviews;if(entry.stage==='최종 복기')delete current.currentRaceReview;}
     session.dirty=false;saved=true;prHistory();prRefreshChoices();msg.textContent=session.stage+'를 저장했습니다. 다음 완료경주 복기를 열면 앞 경주 누적을 함께 검토합니다. 다음 경주 예상 브리핑도 새로 생성하면 누적 내용이 포함됩니다.';
   }catch(e){msg.textContent='저장하지 못했습니다: '+e.message;}
@@ -14190,16 +14199,86 @@ async function labJournalDB(){
   lab126.journalDB=await new Promise((resolve,reject)=>{const q=indexedDB.open('horse-lab-operations-v2',1);q.onupgradeneeded=()=>q.result.createObjectStore('journal');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
   return lab126.journalDB;
 }
-async function labJournalIO(mode,value){
-  const d=await labJournalDB(),key=labScope();
-  return new Promise((resolve,reject)=>{const t=d.transaction('journal',mode),s=t.objectStore('journal');let result;const q=mode==='readonly'?s.get(key):s.put(value,key);q.onsuccess=()=>result=q.result;t.oncomplete=()=>resolve(result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||new Error('되돌리기 이력 저장 중단'));});
+// REPORT-206: 목록에는 작업 제목과 개수만 둔다. 문서별 전후 값과 목록을 한 트랜잭션에 기록한다.
+function labJournalRange(scope,id){
+  return IDBKeyRange.bound([scope,id],[scope,id,[]]);
+}
+function labJournalHeader(a,pending){
+  return {id:a.id,label:a.label,createdAt:a.createdAt,count:a.changes.length,interrupted:!!(pending||a.interrupted)};
+}
+function labJournalPut(store,scope,id,c){
+  const json=JSON.stringify(c);
+  // 긴 브리핑이 들어간 값은 큰 JS 객체 전체를 구조화 복제하지 않는다.
+  store.put(json.length>65536?new Blob([json]):json,[scope,id,c.key]);
+}
+async function labJournalUpdate(mode,a=null,changed=[],removed=[]){
+  const scope=labScope(),d=await labJournalDB();
+  if(a?.scope&&a.scope!==scope)throw new Error('계정이 바뀌어 되돌리기 이력 처리를 중단했습니다.');
+  const headers=await new Promise((resolve,reject)=>{
+    const t=d.transaction('journal','readwrite'),store=t.objectStore('journal'),q=store.get(scope);
+    let history,error;
+    t.oncomplete=()=>resolve(history);
+    t.onabort=()=>reject(error||t.error||new Error('되돌리기 이력 저장 중단'));
+    q.onsuccess=()=>{
+      try{
+        const data=q.result||{};
+        history=data.history||[];
+        if(data.format!==3){
+          // 이전 이력과 중단된 작업까지 한 번만 분리한다. 변환 실패 시 기존 값은 그대로 남는다.
+          if(data.pending)history.push({...data.pending,interrupted:true});
+          history=history.slice(-10).map(old=>{
+            old.id=old.id||genId();
+            for(const c of old.changes)labJournalPut(store,scope,old.id,c);
+            return labJournalHeader(old,false);
+          });
+        }else if(mode==='load'&&history.length<=10)return;
+        if(a){
+          history=history.filter(h=>h.id!==a.id);
+          if(mode==='undo'||!a.changes.length)store.delete(labJournalRange(scope,a.id));
+          else{
+            for(const c of changed)labJournalPut(store,scope,a.id,c);
+            for(const c of removed)store.delete([scope,a.id,c.key]);
+            history.push(labJournalHeader(a,mode==='stage'));
+          }
+        }
+        // 서버가 쓰기를 거절해도 직전 10건은 보존한다.
+        if(mode!=='stage')while(history.length>10)store.delete(labJournalRange(scope,history.shift().id));
+        store.put({format:3,history},scope);
+      }catch(e){error=e;t.abort();}
+    };
+  });
+  if(mode!=='stage')lab126.history=headers.map(h=>({...h,scope}));
 }
 async function labJournalLoad(){
-  const value=await labJournalIO('readonly');lab126.history=value?.history||[];
-  if(value?.pending){lab126.history.push({...value.pending,interrupted:true});await labJournalIO('readwrite',{history:lab126.history.slice(-10),pending:null});}
-  renderUndoBar();
+  await labJournalUpdate('load');renderUndoBar();
 }
-async function labJournalSave(){await labJournalIO('readwrite',{history:lab126.history.slice(-10),pending:lab126.action});}
+async function labJournalStage(ops){
+  const a=lab126.action,changes=new Map(a.changes.map(c=>[c.key,c])),touched=[];
+  for(const op of ops){
+    const key=op.name+'/'+op.id,prev=changes.get(key);
+    const c={key,name:op.name,id:String(op.id),before:prev?prev.before:labClean(op.before),after:labClean(op.after)};
+    changes.set(key,c);touched.push(c);
+  }
+  const all=[...changes.values()];
+  try{await labJournalUpdate('stage',{...a,changes:all},touched);}
+  catch(e){a.failed=true;labNotice('되돌리기 이력을 기록하지 못해 이번 저장을 중단했습니다. '+labStorageMessage(e));throw e;}
+  a.changes=all;
+}
+async function labJournalRead(a,key){
+  const scope=labScope(),d=await labJournalDB();
+  if(a.scope!==scope)throw new Error('계정이 바뀌었습니다. 경주 목록을 다시 불러와주세요.');
+  const values=await new Promise((resolve,reject)=>{
+    const s=d.transaction('journal','readonly').objectStore('journal');
+    const q=key?s.get([scope,a.id,key]):s.getAll(labJournalRange(scope,a.id));
+    q.onsuccess=()=>resolve(key?(q.result==null?[]:[q.result]):q.result);
+    q.onerror=()=>reject(q.error);
+  });
+  if(!key&&values.length!==a.count)throw new Error('되돌리기 이력이 변경되었습니다. 화면을 다시 열어 확인해주세요.');
+  const out=[];
+  for(const v of values)out.push(JSON.parse(typeof v==='string'?v:await v.text()));
+  return out;
+}
+
 function labRef(name,id){return db.collection(name==='settings'?'meta':name).doc(name==='settings'?'settings':String(id));}
 async function labCurrentSaved(c){return c.name==='localDraft'?rdLocalGet(c.id):labReadServer(c.name,await labRef(c.name,c.id).get({source:'server'}));}
 function labReadServer(name,snap){if(!snap.exists||snap.data()._deleted)return null;const raw={...snap.data()};delete raw._upd;return name==='predictions'?predictionFromServer(raw):raw;}
@@ -14211,43 +14290,66 @@ async function labWritePart(ops,options={}){
   if(!db||!initialLoadReady)throw new Error('서버 자료를 완전히 불러온 뒤 저장해주세요.');
   if(!lab126.action&&!lab126.suspended)return labOperation('데이터 저장',()=>labWritePart(ops,options));
   const a=lab126.action;
-  if(!lab126.suspended){
-    for(const op of ops){const key=op.name+'/'+op.id;let c=a.changes.find(c=>c.key===key);if(!c){c={key,name:op.name,id:String(op.id),before:labClean(op.before),after:labClean(op.after)};a.changes.push(c);}else c.after=labClean(op.after);}
-    // If this fails, do not send a write which cannot be undone.
-    await labJournalSave();
-  }
-  const batch=db.batch();
-  for(const op of ops){const ref=labRef(op.name,op.id);if(op.after===null){if(op.name==='settings')batch.delete(ref);else batch.set(ref,{id:String(op.id),_deleted:true,_upd:serverStamp()});}else{let data=op.name==='predictions'?predictionToServer(op.after):op.after;{const size=new Blob([JSON.stringify(data)]).size;if(size>900000)throw new Error('한 문서의 저장 용량이 큽니다('+Math.round(size/1024)+'KB, 한도 약 880KB). 원문을 보존하기 위해 저장을 중단했습니다. 큰 항목: '+vr200SizeReport(data));}batch.set(ref,op.name==='settings'?data:{...data,_upd:serverStamp()});}}
+  const writes=ops.map(op=>{
+    const ref=labRef(op.name,op.id);
+    if(op.after===null)return op.name==='settings'?writer=>writer.delete(ref):writer=>writer.set(ref,{id:String(op.id),_deleted:true,_upd:serverStamp()});
+    const data=op.name==='predictions'?predictionToServer(op.after):op.after;
+    const size=new Blob([JSON.stringify(data)]).size;
+    if(size>900000)throw new Error('한 문서의 저장 용량이 큽니다('+Math.round(size/1024)+'KB, 한도 약 880KB). 원문을 보존하기 위해 저장을 중단했습니다. 큰 항목: '+vr200SizeReport(data));
+    return writer=>writer.set(ref,op.name==='settings'?data:{...data,_upd:serverStamp()});
+  });
+  // 복구 정보가 실제로 기록된 후에만 서버에 보낸다.
+  const prior=a?.changes;
+  if(!lab126.suspended)await labJournalStage(ops);
   try{
     if(options.guard){await db.runTransaction(async tx=>{
       const docs=await Promise.all(ops.map(op=>tx.get(labRef(op.name,op.id))));
       docs.forEach((d,i)=>{if(!labSame(labReadServer(ops[i].name,d),ops[i].before)){const e=new Error('저장 직전에 다른 변경이 확인되어 작업을 중단했습니다.');e.confirmedNoWrite=true;throw e;}});
-      for(const op of ops){const ref=labRef(op.name,op.id);if(op.after===null){if(op.name==='settings')tx.delete(ref);else tx.set(ref,{id:String(op.id),_deleted:true,_upd:serverStamp()});}else tx.set(ref,op.name==='settings'?op.after:{...(op.name==='predictions'?predictionToServer(op.after):op.after),_upd:serverStamp()});}
-    });}else await batch.commit();
-  }catch(e){if(a){a.failed=true;if(e.confirmedNoWrite)for(const op of ops){const c=a.changes.find(c=>c.key===op.name+'/'+op.id);if(c)c.after=c.before;}}throw e;}
+      for(const write of writes)write(tx);
+    });}else{
+      const batch=db.batch();for(const write of writes)write(batch);await batch.commit();
+    }
+  }catch(e){
+    if(a){
+      a.failed=true;labNotice('저장하지 못했습니다. '+labStorageMessage(e));
+      if(e.confirmedNoWrite||['permission-denied','unauthenticated','invalid-argument'].includes(e.code)){
+        // 서버가 거부한 묶음은 재조회하지 않는다. 같은 작업에서 이미 성공한 변경은 보존한다.
+        const keys=new Set(ops.map(op=>op.name+'/'+op.id)),old=new Map(prior.map(c=>[c.key,c]));
+        for(const c of a.changes)if(keys.has(c.key))c.after=old.has(c.key)?old.get(c.key).after:c.before;
+      }
+    }
+    throw e;
+  }
   lab126.epoch++;
 }
 async function labOperation(label,fn){
   if(lab126.action||lab126.suspended)return fn();
   if(lab126.pendingStart)throw new Error('앞선 저장 준비가 끝난 뒤 다시 실행해주세요.');
   lab126.pendingStart=true;
-  try{await (lab126.ready||(lab126.ready=labJournalLoad()));}catch(e){labNotice('복구 이력 보관소를 열지 못해 저장을 중지했습니다: '+e.message);throw e;}finally{lab126.pendingStart=false;}
-  const started=performance.now();lab126.action={id:genId(),label,createdAt:new Date().toISOString(),changes:[]};
+  try{await (lab126.ready||(lab126.ready=labJournalLoad()));}catch(e){lab126.ready=null;labNotice('복구 이력 보관소를 열지 못해 저장을 중지했습니다. '+labStorageMessage(e));throw e;}finally{lab126.pendingStart=false;}
+  const started=performance.now();lab126.action={id:genId(),scope:labScope(),label,createdAt:new Date().toISOString(),changes:[]};
   lab143BusyStart();labNotice(label+' 처리 중…');
   try{const result=await fn();if(!lab126.action.failed)await labUpdateContracts();return result;}
-  catch(e){lab126.action.failed=true;labNotice('저장하지 못했습니다: '+e.message);throw e;}
+  catch(e){lab126.action.failed=true;labNotice('저장하지 못했습니다. '+labStorageMessage(e));throw e;}
   finally{
     const a=lab126.action;
     try{
       // Include successful partial writes; unresolved writes are checked against the server at undo time.
       if(a.failed){
         // Rejected writes consume no history. Keep only changes the server actually accepted.
-        for(const c of a.changes){try{const actual=await labCurrentSaved(c);if(labSame(actual,c.before))c.after=c.before;else if(labSame(actual,c.after))c.after=actual;else a.interrupted=true;}catch(e){a.interrupted=true;}}
+        for(const c of a.changes){
+          if(labSame(c.after,c.before))continue;
+          try{const actual=await labCurrentSaved(c);if(labSame(actual,c.before))c.after=c.before;else if(!labSame(actual,c.after))a.interrupted=true;}
+          catch(e){a.interrupted=true;}
+        }
       }
-      a.changes=a.changes.filter(c=>!labSame(c.before,c.after));
-      if(a.changes.length)lab126.history.push(a);
-      lab126.history=lab126.history.slice(-10);lab126.action=null;await labJournalSave();
-    }catch(e){lab126.action=null;labNotice('되돌리기 이력 확정 오류. 저장 전 복구 이력은 유지됩니다: '+e.message);}
+      if(a.changes.length){
+        const removed=a.changes.filter(c=>labSame(c.before,c.after));
+        if(removed.length){const keys=new Set(removed.map(c=>c.key));a.changes=a.changes.filter(c=>!keys.has(c.key));}
+        await labJournalUpdate('finish',a,a.failed?a.changes:[],removed);
+      }
+    }catch(e){a.failed=true;labNotice('되돌리기 이력 확정 오류. 저장 전 복구 이력은 유지됩니다. '+labStorageMessage(e));}
+    finally{lab126.action=null;}
     lab126.timers.push({작업:label,밀리초:Math.round(performance.now()-started)});lab126.timers=lab126.timers.slice(-20);
     try{renderUndoBar();if(lab126.renderNeeded){lab126.renderNeeded=false;renderAll();}
     if(a.changes.length&&!a.failed)labNotice(label+' 완료 · 되돌리기 '+lab126.history.length+'단계');
@@ -14277,7 +14379,8 @@ undoLastAction=async function(){
   if(applyingUndo||lab126.action)return;await (lab126.ready||(lab126.ready=labJournalLoad()));const a=lab126.history.at(-1);if(!a)return;
   applyingUndo=true;undoArmed=false;renderUndoBar('현재 저장값 확인 중…');
   try{
-    const checks=await Promise.all(a.changes.map(async c=>{const value=await labCurrentSaved(c);if(!labSame(value,c.after)&&!labSame(value,c.before))throw new Error('다른 작업 또는 기기에서 변경된 자료가 있어 복원을 중단했습니다: '+c.name+'/'+c.id);return {...c,current:value};}));
+    const changes=await labJournalRead(a);
+    const checks=await Promise.all(changes.map(async c=>{const value=await labCurrentSaved(c);if(!labSame(value,c.after)&&!labSame(value,c.before))throw new Error('다른 작업 또는 기기에서 변경된 자료가 있어 복원을 중단했습니다: '+c.name+'/'+c.id);return {...c,current:value};}));
     // A crash during undo is recoverable: the original action stays until every write succeeds.
     lab126.suspended=true;
     const ops=checks.filter(c=>c.name!=='localDraft'&&!labSame(c.current,c.before)).map(c=>({name:c.name,id:c.id,before:c.current,after:c.before}));
@@ -14287,7 +14390,7 @@ undoLastAction=async function(){
       setCollectionData(c.name,patch(getCollectionData(c.name)));lastSynced[c.name]=patch(lastSynced[c.name]||[]);
       await localCache.write(c.name,c.before?[c.before]:[],c.before?[]:[c.id],null);
     }
-    lab126.history.pop();await labJournalSave();lab126.epoch++;
+    await labJournalUpdate('undo',a);lab126.epoch++;
     // Discard obsolete saved result drafts, so reopening cannot reapply the mistaken spreadsheet.
     checks.filter(c=>c.name==='predictions').forEach(c=>{delete pendingExcelParsed[c.id];delete pendingExcelFill[c.id];delete rdLive[c.id];if(!checks.some(x=>x.name==='localDraft'&&x.id===c.id))labLocalRaw(c.id,null);});
     prCacheReset();renderAll();refreshForecastChoices();labRefreshChoices();
@@ -14307,6 +14410,28 @@ syncCollectionNow=async function(name,arr){
   try{for(let i=0;i<ops.length;i+=150){const part=ops.slice(i,i+150);await labWritePart(part);for(const op of part){if(op.after===null)old.delete(op.id);else old.set(op.id,labClean(op.after));}lastSynced[name]=[...old.values()];await localCache.write(name,part.filter(o=>o.after).map(o=>o.after),part.filter(o=>!o.after).map(o=>o.id),null);}}
   finally{syncInProgress[name]--;}
 };
+// 한 경주 저장 시 다른 예측의 긴 브리핑을 복제·비교하거나 다른 탭의 편집까지 저장하지 않는다.
+async function savePredictionEdits(targets,removed=[]){
+  if(!lab126.action&&!lab126.suspended)return labOperation('경주 예측 저장',()=>savePredictionEdits(targets,removed));
+  const edits=new Map(targets.map(p=>[String(p.id),labClean(p)]));
+  for(const id of removed)edits.set(String(id),null);
+  return queueCollectionSave('predictions',async()=>{
+    const saved=new Map((lastSynced.predictions||[]).map(p=>[String(p.id),p])),ops=[];
+    for(const [id,after] of edits){
+      const before=saved.get(id)||null;
+      if(!labSame(before,after))ops.push({name:'predictions',id,before,after});
+    }
+    if(!ops.length)return;
+    syncInProgress.predictions++;
+    try{
+      // 중복 편성을 정리할 때는 원본 갱신과 중복 제거를 함께 확정한다.
+      await labWritePart(ops,{atomic:true,guard:ops.some(op=>op.before!==null)});
+      for(const {id,after} of ops){if(after)saved.set(id,after);else saved.delete(id);}
+      lastSynced.predictions=[...saved.values()];
+      await localCache.write('predictions',ops.filter(o=>o.after).map(o=>o.after),ops.filter(o=>!o.after).map(o=>o.id),null);
+    }finally{syncInProgress.predictions--;}
+  });
+}
 let labSettingsBase=null;
 // REPORT-193: 설정(당일 메모·당일 주로·경주별 주로 관찰 등)은 문서 하나에 통째로 저장된다.
 // 예전에는 다른 기기·창에서 먼저 연 화면이 저장하면 그 사이 다른 곳에서 저장한 메모를 덮어써 지웠다.
@@ -14416,9 +14541,7 @@ function labLocalRaw(id,value){localStorage.setItem(rdLocalKey(id),JSON.stringif
 async function labLocalWrite(id,value){
   return labOperation('결과 입력 보관',async()=>{
     const before=rdLocalGet(id);if(labSame(before,value))return;
-    const key='localDraft/'+id,a=lab126.action;let change=a.changes.find(c=>c.key===key);
-    if(change)change.after=labClean(value);else a.changes.push({key,name:'localDraft',id:String(id),before:labClean(before),after:labClean(value)});
-    await labJournalSave();labLocalRaw(id,value);
+    await labJournalStage([{name:'localDraft',id,before,after:value}]);labLocalRaw(id,value);
   });
 }
 rdLocalPut=async function(id,value){return labLocalWrite(id,value);};
@@ -14773,11 +14896,11 @@ async function labSaveCheck(index,reset=false){
 
 
 // Reload the exact stored race. Never infer completion merely from the bulk-pass exception.
-function labRecoveryCandidate(p){
+async function labRecoveryCandidate(p){
   const current=labState(p);
   if(current.analyses.length||current.reviews.length||current.checks.length||current.edits.length)return null;
   for(const action of [...lab126.history].reverse()){
-    for(const c of action.changes||[]){
+    for(const c of await labJournalRead(action,'predictions/'+p.id)){
       if(c.name!=='predictions'||String(c.id)!==String(p.id))continue;
       for(const value of [c.after,c.before]){
         if(!value||value.id!==p.id||value.date!==p.date||value.track!==p.track||Number(value.raceNo)!==Number(p.raceNo))continue;
@@ -14810,7 +14933,8 @@ async function labReloadReview(){
     await localCache.write('predictions',[saved],[],null);lab126.epoch++;
     await (lab126.ready||(lab126.ready=labJournalLoad()));
     renderAll();labShowRace(id);
-    const state=labState(saved),recovery=labRecoveryCandidate(saved);
+    const state=labState(saved),recovery=await labRecoveryCandidate(saved);
+    if(labSelected()?.id!==id)return;
     labNotice(state.reviews.length?'저장된 분석 '+state.analyses.length+'건·복기 '+state.reviews.length+'건을 불러왔습니다.':
       recovery?'현재 저장 자료는 비어 있지만, 기존 복기와 판정이 보관 이력에 남아 있습니다. 위의 복원 버튼으로 되살릴 수 있습니다.':
       state.analyses.length?'저장된 분석을 불러왔습니다. 이 경주키에 연결된 최종복기는 없습니다.':
@@ -14819,7 +14943,9 @@ async function labReloadReview(){
   finally{button.disabled=!labSelected();}
 }
 async function labRecoverReview(){
-  const p=labSelected(),candidate=p&&labRecoveryCandidate(p);
+  const p=labSelected();let candidate;
+  try{candidate=p&&await labRecoveryCandidate(p);}catch(e){labNotice('복원 이력 확인 실패: '+e.message);return;}
+  if(labSelected()!==p)return;
   if(!candidate){labNotice('복원할 보관 이력이 없거나 현재 분석·판정이 존재합니다. 현재 자료는 변경하지 않았습니다.');return;}
   if(labImportPreview||document.getElementById('lab-json').value.trim()){labNotice('작성 중인 내용을 저장하거나 입력칸을 비운 뒤 복원해주세요.');return;}
   const next=labClean(p);next.aiContract=candidate.state;
@@ -14851,7 +14977,11 @@ function labShowRace(id,analysisId){
   labImportPreview=null;labReviewEdits.clear();lab147Acknowledged.clear();document.getElementById('lab-save').disabled=true;document.getElementById('lab-preview').textContent='';document.getElementById('lab-brief').value='';document.getElementById('lab-json').value='';document.getElementById('lab126-status').textContent='';
   const viewing=document.getElementById('lab-viewing');if(viewing){viewing.hidden=!labViewingRaceId;viewing.textContent=p&&labViewingRaceId?'저장 내용 열람 · '+p.date+' '+p.track+' '+p.raceNo+'R'+(p.aiFinalReviewSkipped?' · 최종복기 패스':' · 최종복기'):'';}
   const reload=document.getElementById('lab-reload');if(reload)reload.disabled=!p;
-  const recover=document.getElementById('lab-recover');if(recover)recover.hidden=!p||!labRecoveryCandidate(p);
+  const recover=document.getElementById('lab-recover');
+  if(recover){
+    recover.hidden=true;
+    if(p)labRecoveryCandidate(p).then(c=>{if(labSelected()===p)recover.hidden=!c;}).catch(e=>console.warn('복원 이력 확인 실패',e));
+  }
   const skip=document.getElementById('lab-pass');if(skip)skip.disabled=!p||labReviewStatus(p)!=='pending';
   const linkedAnalysis=p&&labState(p).reviews.at(-1)?.분석ID;
   const select=document.getElementById('lab-analysis');select.innerHTML=p?labState(p).analyses.map(a=>'<option value="'+escapeHtml(a.분석ID)+'">'+escapeHtml('저장 분석 · '+a.분석ID)+'</option>').join(''):'';select.value=p?(analysisId||linkedAnalysis||labDefaultAnalysis(p)?.분석ID||''):'';
@@ -15297,7 +15427,7 @@ async function vr160Store(p,value){
   const fresh=forecastReviewBase===null||evStable(p)===forecastReviewBase;
   await labOperation(value?'외부 예상 저장':'외부 예상 삭제',async()=>{
     const next={...p};if(value)next.externalTips=value;else delete next.externalTips;
-    await syncCollection('predictions',predictions.map(x=>x.id===p.id?next:x));
+    await savePredictionEdits([next]);
     if(value)p.externalTips=value;else delete p.externalTips;
   });
   if(fresh&&forecastReviewId===p.id)forecastReviewBase=evStable(p);
@@ -15401,27 +15531,38 @@ if(document.readyState==='complete')setTimeout(vr168Mount,0);else window.addEven
 prOpen=function(id){return labOpen(id);};
 const labOldComplete=prFinalComplete;prFinalComplete=function(p){return labReviewStatus(p)==='complete';};
 frImportJson=function(){fr129Fill();};
-async function labUpdateContracts(){
-  if(!lab126.action?.changes.length)return;
-  const next=lab143Read(()=>predictions.map(p=>{
-    if(!p.aiContract)return p;
-    const copy=labClean(p),s=labRefreshState(copy),hasResult=labRaceRows(copy).some(br122Started);
-    if(hasResult&&!s.resultAnalysisID)s.resultAnalysisID=s.analyses.at(-1)?.분석ID||null;
-    for(const a of s.analyses)for(const h of a.마필판단)for(const item of h.확인사항){const ck=labCheck(s,a.분석ID,h.마필키,item.항목ID);if(!ck)continue;
-      const auto=labAutoCheck(copy,a,h,item);if(auto&&!ck.사용자수정&&(!ck.자동판정||ck.자동판정.생성주체==='프로그램')){ck.자동판정=auto;ck.재확인필요=false;}
-    }
-    return copy;
-  }));
-  if(!labSame(next,predictions)){
-    // This operation only refreshes derived contract metadata. Rebase an otherwise
-    // unchanged open editor so adding history does not look like a competing edit.
-    const open=predictions.find(p=>p.id===editingDraftId);
-    const rebase=open&&editingPredictionBase===evStable(open);
-    await syncCollection('predictions',next);
-    next.forEach(n=>{const p=predictions.find(p=>p.id===n.id);if(p)Object.assign(p,n);});
-    if(rebase)editingPredictionBase=evStable(predictions.find(p=>p.id===editingDraftId));
+// 입력 자료가 바뀌면 labCurrent가 조회 시 최신 자료버전을 계산한다.
+// 저장 때 자동 판정을 확정할 대상은 변경한 예측과 실제 결과가 바뀐 경주뿐이다.
+function labDerivedPrediction(p){
+  if(!p.aiContract)return p;
+  const copy={...p},s=labRefreshState(copy),hasResult=labRaceRows(copy).some(br122Started);
+  if(hasResult&&!s.resultAnalysisID)s.resultAnalysisID=s.analyses.at(-1)?.분석ID||null;
+  for(const a of s.analyses)for(const h of a.마필판단)for(const item of h.확인사항){
+    const ck=labCheck(s,a.분석ID,h.마필키,item.항목ID);if(!ck)continue;
+    const auto=labAutoCheck(copy,a,h,item);
+    if(auto&&!ck.사용자수정&&(!ck.자동판정||ck.자동판정.생성주체==='프로그램')){ck.자동판정=auto;ck.재확인필요=false;}
   }
+  return labSame(s,p.aiContract)?p:copy;
 }
+async function labUpdateContracts(){
+  const ids=new Set(),races=new Set();
+  for(const c of lab126.action?.changes||[]){
+    if(c.name==='predictions'&&c.after)ids.add(c.id);
+    if(c.name==='records')for(const r of [c.before,c.after]){
+      const key=labRaceIdentity(r);if(key)races.add(key);
+    }
+  }
+  if(!ids.size&&!races.size)return;
+  const affected=predictions.filter(p=>p.aiContract&&(ids.has(String(p.id))||(races.size&&races.has(labRaceIdentity(p)))));
+  if(!affected.length)return;
+  const next=lab143Read(()=>affected.map(labDerivedPrediction).filter((p,i)=>p!==affected[i]));
+  if(!next.length)return;
+  const open=affected.find(p=>p.id===editingDraftId),rebase=open&&editingPredictionBase===evStable(open);
+  await savePredictionEdits(next);
+  for(const n of next)affected.find(p=>p.id===n.id).aiContract=n.aiContract;
+  if(rebase)editingPredictionBase=evStable(open);
+}
+
 labMount();
 
 
@@ -15650,7 +15791,7 @@ async function labExportPrompt(p,kind,a){
     const keep=(state.exportReceipts||[]).filter(x=>x.id!==id),older=keep.filter(x=>x.kind===kind&&kind==='복기저장').slice(-4);
     state.exportReceipts=[...keep.filter(x=>!(x.kind===kind&&kind==='복기저장')),...older,{kind,id,fingerprint:state.fingerprint,raceDigest:labRaceDigest(next)}];
     if(!labSame(next,p)){
-      await syncCollection('predictions',predictions.map(x=>x.id===p.id?next:x));
+      await savePredictionEdits([next]);
       Object.assign(p,next);
     }
   });
@@ -15750,7 +15891,7 @@ function vr186FinalText(p,full){
 async function vr188MarkSent(p){
   try{await labOperation('브리핑 전달 기록',async()=>{
     const next=labClean(p);next.briefBase=vr186Base(next,labCurrent(p).version);
-    await syncCollection('predictions',predictions.map(x=>x.id===p.id?next:x));
+    await savePredictionEdits([next]);
     Object.assign(p,next);const live=predictions.find(x=>x.id===p.id);if(live&&live!==p)Object.assign(live,next);if(editingDraftId===p.id)editingPredictionBase=evStable(live||p);
   });}catch(e){labNotice('브리핑 전달 기록 저장 실패: '+e.message+' (다음 최종 브리핑의 비교 기준이 갱신되지 않았습니다)');}
 }
