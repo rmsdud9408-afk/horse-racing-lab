@@ -610,7 +610,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); vertical-a
 <div class="header">
   <h1>마필 데이터 랩</h1>
   <!-- 배포할 때마다 번호를 올리고 이번 버전의 변경 사항으로 이 한 줄을 교체한다. -->
-  <p id="app-build" style="color:var(--amber)">버전 REPORT-207 · 엑셀·수기·예상 복기에서 주로빠르기 선택 입력 · 경주 기록 목록과 상세에 표시</p>
+  <p id="app-build" style="color:var(--amber)">버전 REPORT-208 · 경마기록 채팅에서 분석·복기 저장 시 주로빠르기와 승부 체크 수정 · 결과 엑셀 등록 시 반영</p>
   <p>한국 경마(서울 · 부산경남 · 제주) 마필 기록 관리 및 비교 분석</p>
 </div>
 
@@ -5147,6 +5147,9 @@ async function settlePredictionCore(id) {
       if (!rec.gearNote && rowGear) { rec.gearNote = rowGear; rec.gearChanged = /[+-](,|$)/.test(rowGear); } }
   });
   applyRaceSpeed(speed,savedRecords);
+  // 결과 대기에 미리 표시된 빠르기를 직접 미확인으로 돌린 경우에만 비운다.
+  if(p.trackSpeed&&!speed.speed&&!speed.existing.length)for(const r of savedRecords)r.trackSpeed='';
+  syncResultMarkers(p,savedRecords);
   if (reportEl) evApplyReport('rrep-' + id, savedRecords);
 
   // 1·2·3착은 착순 값으로 정한다(등록 안 된 1착마가 빠져도 2착마가 1착으로 올라가지 않게).
@@ -5953,12 +5956,16 @@ function linkImportedResults(date,track,raceNo) {
   if(!p.runners?.length||p.runners.some(h=>!h.cancelled&&!byId.has(String(h.horseId)))||rr.some(r=>!p.runners.some(h=>String(h.horseId)===String(r.horseId)&&Number(h.gate)===Number(r.gate))))return false;
   for(const r of rr){
     for(const k of ['distance','grade','weightCondition','surface'])if(!r[k]&&p[k])r[k]=p[k];
+    // 엑셀에 없는 채팅 입력은 편성 대조가 끝난 뒤에만 이어 받는다. 체크 해제(false)도 입력값이다.
+    const runner=p.runners.find(h=>String(h.horseId)===String(r.horseId));
+    for(const k of ['isBet','betNote','betSource','betConf'])if(r[k]==null&&runner[k]!=null)r[k]=runner[k];
+    if(r.raceBetPlaced==null)r.raceBetPlaced=!!(p.raceBetPlaced||p.heavyBet);
     const slot=(p.myPicks||[]).indexOf(r.horseId);
     if(slot>=0&&!r.predictedPosition)r.predictedPosition=['축','주','후','후2','후3'][slot];
     r.countsInStats=true;
   }
   if(p.isFeature)for(const r of rr){r.isFeatureRace=true;r.isFeature=true;if(!r.featureName)r.featureName=p.featureName||'';}
-  if(p.raceBetPlaced)for(const r of rr)r.raceBetPlaced=true;
+  if(!savedSpeeds(rr).length&&/^[1-9]$/.test(p.trackSpeed))for(const r of rr)r.trackSpeed=String(p.trackSpeed);
   syncPredictionFromRecords(p,rr);
   p.draft=false;p.settled=true;p.recordCount=rr.length;delete p.resultDraft;
   if(p.aiContract?.analyses?.length&&!p.aiContract.resultAnalysisID)p.aiContract.resultAnalysisID=p.aiContract.analyses.at(-1).분석ID;
@@ -6511,6 +6518,8 @@ function buildPendingRows(p) {
       const ordered = p.pickOrder === 'slot' ? picks.slice() : picks.slice(0, 2).concat(picks.slice(2).sort((a, b) => gateOf(a) - gateOf(b)));
       const labels = ['축', '주', '후', '후2', '후3'];
       const predOf = id => { const i = ordered.indexOf(id); return i >= 0 ? (labels[i] || '후3') : ''; };
+      const speed=document.getElementById('rtrackspeed-'+p.id);
+      if(speed&&!speed.value&&/^[1-9]$/.test(p.trackSpeed))speed.value=String(p.trackSpeed);
       const rd = rdBeforeBuild(p);
       if (pendingExcelParsed[p.id]) {
         buildRowsFromExcel(p.id);
@@ -7107,7 +7116,25 @@ function recordSlotPicks(recs) {
   ['축', '주', '후', '후2', '후3'].forEach(slot => recs.forEach(r => { if (r.predictedPosition === slot && !seen.has(r.horseId)) { seen.add(r.horseId); out.push(r.horseId); } }));
   return out;
 }
+// 경주 기록에서 수정한 주로빠르기·마필별 승부 표시를 같은 경주의 채팅 조회에도 반영한다.
+function syncResultMarkers(p,recs){
+  let changed=false;
+  const speeds=savedSpeeds(recs);
+  if(speeds.length===1||(recs.length&&recs.every(r=>r.trackSpeed===''))){
+    const value=speeds[0]||'';
+    if(p.trackSpeed!==value){p.trackSpeed=value;changed=true;}
+  }
+  for(const r of recs){
+    const runner=(p.runners||[]).find(h=>String(h.horseId)===String(r.horseId));
+    if(!runner)continue;
+    for(const k of ['isBet','betNote','betSource']){
+      if(r[k]!=null&&runner[k]!==r[k]){runner[k]=r[k];changed=true;}
+    }
+  }
+  return changed;
+}
 function syncPredictionFromRecords(p, recs) {
+  const markersChanged=syncResultMarkers(p,recs);
   const before = JSON.stringify([p.myPicks, p.actualIds, p.actualAlts, p.voided, p.date, p.track, p.raceNo, p.distance, p.bokOdds, p.ssangOdds, p.sambokOdds, p.samssangOdds, p.raceBetPlaced,p.isFeature,p.featureName,p.weightCondition]);
   const r0 = recs[0];
   const rule=recs.find(r=>r.weightCondition)?.weightCondition;
@@ -7121,7 +7148,7 @@ function syncPredictionFromRecords(p, recs) {
   ['bokOdds', 'ssangOdds', 'sambokOdds', 'samssangOdds'].forEach(k => { const v = (recs.find(r => r[k]) || {})[k]; if (v) p[k] = v; });
   const bet = recs.some(r => r.raceBetPlaced); p.raceBetPlaced = bet; p.heavyBet = bet;
   if(recs.some(r=>typeof r.isFeatureRace==='boolean')){p.isFeature=recs.some(r=>r.isFeatureRace);p.featureName=p.isFeature?(recs.flatMap(r=>(r.featureName||'').split(' · ')).find(x=>x&&!x.includes('소속마 원정'))||''):'';}
-  return before !== JSON.stringify([p.myPicks, p.actualIds, p.actualAlts, p.voided, p.date, p.track, p.raceNo, p.distance, p.bokOdds, p.ssangOdds, p.sambokOdds, p.samssangOdds, p.raceBetPlaced,p.isFeature,p.featureName,p.weightCondition]);
+  return markersChanged || before !== JSON.stringify([p.myPicks, p.actualIds, p.actualAlts, p.voided, p.date, p.track, p.raceNo, p.distance, p.bokOdds, p.ssangOdds, p.sambokOdds, p.samssangOdds, p.raceBetPlaced,p.isFeature,p.featureName,p.weightCondition]);
 }
 // REPORT-112 성능: 기록마다 전체 예측을 find하면 기록수×예측수로 늘어난다.
 // 날짜·개최지·경주번호(없으면 거리) 색인을 렌더 단위로 캐시한다.
